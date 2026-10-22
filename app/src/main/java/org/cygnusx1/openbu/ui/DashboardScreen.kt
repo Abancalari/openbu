@@ -1,6 +1,7 @@
 package org.cygnusx1.openbu.ui
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.text.format.DateFormat
@@ -190,6 +191,8 @@ fun DashboardScreen(
     onEnterPip: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
+    val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val series = printerSeriesFromSerial(serialNumber)
     val isEnclosed = series.isEnclosed
     var showSpeedDialog by remember { mutableStateOf(false) }
@@ -653,536 +656,767 @@ fun DashboardScreen(
             .padding(horizontal = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(
-                onClick = { scope.launch { drawerState.open() } },
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Menu,
-                    contentDescription = stringResource(R.string.cd_menu),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                    Icon(
+                        imageVector = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.cd_menu),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                ) {
                     Text(
                         text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                     )
+                    if (printerName.isNotBlank()) {
+                        Text(
+                            text = " • $printerName",
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     if (isReconnecting) {
                         Spacer(modifier = Modifier.width(8.dp))
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(16.dp),
                             strokeWidth = 2.dp,
                         )
                     }
-                }
-                if (printerName.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = printerName,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (noRouteToHost != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = noRouteToHost,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                    // We only make a single connection attempt, so surface a Retry button right
-                    // here once it fails rather than leaving it buried in the navigation drawer.
-                    if (!isReconnecting) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        FilledTonalButton(onClick = onReconnect) {
-                            Text(stringResource(R.string.retry))
+                    if (printerStatus.hmsErrors.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        TextButton(
+                            onClick = { showHmsDialog = true },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.hms_error_label),
+                                color = MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall,
+                            )
                         }
                     }
                 }
-                if (mjpegCameraFailed) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = stringResource(R.string.camera_two_connection_warning),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
+                IconButton(onClick = { showSpeedDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Speed,
+                        contentDescription = stringResource(R.string.print_speed),
+                        tint = MaterialTheme.colorScheme.onBackground,
                     )
                 }
             }
-            IconButton(onClick = { showSpeedDialog = true }) {
-                Icon(
-                    imageVector = Icons.Filled.Speed,
-                    contentDescription = stringResource(R.string.print_speed),
-                    tint = MaterialTheme.colorScheme.onBackground,
-                )
-            }
-        }
-
-        // HMS errors sit on their own line below the title bar so the long
-        // (debug) app name stays centered without the button overlapping it.
-        if (printerStatus.hmsErrors.isNotEmpty()) {
-            TextButton(onClick = { showHmsDialog = true }) {
-                Text(
-                    text = stringResource(R.string.hms_error_label),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.labelSmall,
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState()),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-        // Mini video preview
-        if (showMainStream && internalRtspPlayer == null) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .background(Color.Black)
-                        .clickable { onOpenFullscreen() },
-                    contentAlignment = Alignment.Center,
+            if (noRouteToHost != null || mjpegCameraFailed) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    if (frame != null) {
-                        Image(
-                            bitmap = frame.asImageBitmap(),
-                            contentDescription = stringResource(R.string.cd_camera_preview),
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
-
-                    // FPS badge
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(8.dp)
-                            .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                    ) {
+                    if (noRouteToHost != null) {
                         Text(
-                            text = stringResource(R.string.fps, fps),
-                            color = Color.White,
-                            fontSize = 12.sp,
+                            text = noRouteToHost,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
                         )
-                    }
-
-                    // Relayed badge and PiP button
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (isRelayed) {
-                            Box(
-                                modifier = Modifier
-                                    .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
-                                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.relayed),
-                                    color = Color.White,
-                                    fontSize = 12.sp,
-                                )
-                            }
-                        }
-                        if (onEnterPip != null) {
-                            IconButton(
-                                onClick = onEnterPip,
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .background(Color.Black.copy(alpha = 0.5f), CircleShape),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.PictureInPictureAlt,
-                                    contentDescription = stringResource(R.string.cd_pip),
-                                    tint = Color.White,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                        if (!isReconnecting) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            FilledTonalButton(onClick = onReconnect) {
+                                Text(stringResource(R.string.retry))
                             }
                         }
                     }
-
-                    if (frame != null) {
-                        ScreenshotButton(
-                            onClick = { shareScreenshot(context, frame) },
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    if (mjpegCameraFailed) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.camera_two_connection_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
                         )
                     }
                 }
             }
+            Spacer(modifier = Modifier.height(6.dp))
 
-            Spacer(modifier = Modifier.height(VerticalCardPadding))
+            // Two-pane landscape layout: Video on the left, Assets on the right
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                // Left pane: Video feed and Chamber light
+                Column(
+                    modifier = Modifier
+                        .weight(1.15f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    DashboardMediaSection(
+                        showMainStream = showMainStream,
+                        internalRtspPlayer = internalRtspPlayer,
+                        frame = frame,
+                        fps = fps,
+                        isRelayed = isRelayed,
+                        rtspPlayer = rtspPlayer,
+                        externalVlcContent = externalVlcContent,
+                        isLightOn = isLightOn,
+                        isMqttConnected = isMqttConnected,
+                        onOpenFullscreen = onOpenFullscreen,
+                        onOpenInternalRtspFullscreen = onOpenInternalRtspFullscreen,
+                        onOpenRtspFullscreen = onOpenRtspFullscreen,
+                        onEnterPip = onEnterPip,
+                        onToggleLight = onToggleLight,
+                        onShowMainStreamChanged = onShowMainStreamChanged,
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+
+                // Right pane: Assets (Print status, temps & fans, AMS, external spool)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    DashboardAssetsSection(
+                        printerStatus = printerStatus,
+                        series = series,
+                        isEnclosed = isEnclosed,
+                        isLandscape = true,
+                        onPrinterActionCommand = onPrinterActionCommand,
+                        onShowNozzleDialog = { showNozzleDialog = true },
+                        onShowNozzleToolDialog = { nozzleDialogTool = it },
+                        onShowBedDialog = { showBedDialog = true },
+                        onShowChamberDialog = { showChamberDialog = true },
+                        onShowPartFanDialog = { showPartFanDialog = true },
+                        onShowAuxFanDialog = { showAuxFanDialog = true },
+                        onShowChamberFanDialog = { showChamberFanDialog = true },
+                        onShowDryingDialog = { dryingDialogAmsId = it },
+                        onEditFilament = { filamentEditTarget = it },
+                    )
+                    Spacer(modifier = Modifier.height(16.dp))
+                }
+            }
+        } else {
+            // Portrait top bar
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(
+                    onClick = { scope.launch { drawerState.open() } },
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Menu,
+                        contentDescription = stringResource(R.string.cd_menu),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = stringResource(R.string.app_name),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = MaterialTheme.colorScheme.onBackground,
+                        )
+                        if (isReconnecting) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                            )
+                        }
+                    }
+                    if (printerName.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = printerName,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (noRouteToHost != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = noRouteToHost,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                        // We only make a single connection attempt, so surface a Retry button right
+                        // here once it fails rather than leaving it buried in the navigation drawer.
+                        if (!isReconnecting) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            FilledTonalButton(onClick = onReconnect) {
+                                Text(stringResource(R.string.retry))
+                            }
+                        }
+                    }
+                    if (mjpegCameraFailed) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = stringResource(R.string.camera_two_connection_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                }
+                IconButton(onClick = { showSpeedDialog = true }) {
+                    Icon(
+                        imageVector = Icons.Filled.Speed,
+                        contentDescription = stringResource(R.string.print_speed),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                    )
+                }
+            }
+
+            // HMS errors sit on their own line below the title bar so the long
+            // (debug) app name stays centered without the button overlapping it.
+            if (printerStatus.hmsErrors.isNotEmpty()) {
+                TextButton(onClick = { showHmsDialog = true }) {
+                    Text(
+                        text = stringResource(R.string.hms_error_label),
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.labelSmall,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                DashboardMediaSection(
+                    showMainStream = showMainStream,
+                    internalRtspPlayer = internalRtspPlayer,
+                    frame = frame,
+                    fps = fps,
+                    isRelayed = isRelayed,
+                    rtspPlayer = rtspPlayer,
+                    externalVlcContent = externalVlcContent,
+                    isLightOn = isLightOn,
+                    isMqttConnected = isMqttConnected,
+                    onOpenFullscreen = onOpenFullscreen,
+                    onOpenInternalRtspFullscreen = onOpenInternalRtspFullscreen,
+                    onOpenRtspFullscreen = onOpenRtspFullscreen,
+                    onEnterPip = onEnterPip,
+                    onToggleLight = onToggleLight,
+                    onShowMainStreamChanged = onShowMainStreamChanged,
+                )
+                Spacer(modifier = Modifier.height(VerticalCardPadding))
+                DashboardAssetsSection(
+                    printerStatus = printerStatus,
+                    series = series,
+                    isEnclosed = isEnclosed,
+                    isLandscape = false,
+                    onPrinterActionCommand = onPrinterActionCommand,
+                    onShowNozzleDialog = { showNozzleDialog = true },
+                    onShowNozzleToolDialog = { nozzleDialogTool = it },
+                    onShowBedDialog = { showBedDialog = true },
+                    onShowChamberDialog = { showChamberDialog = true },
+                    onShowPartFanDialog = { showPartFanDialog = true },
+                    onShowAuxFanDialog = { showAuxFanDialog = true },
+                    onShowChamberFanDialog = { showChamberFanDialog = true },
+                    onShowDryingDialog = { dryingDialogAmsId = it },
+                    onEditFilament = { filamentEditTarget = it },
+                )
+                Spacer(modifier = Modifier.height(32.dp))
+            }
         }
+    }
+    } // Scaffold
+    } // ModalNavigationDrawer
+}
 
-        // Internal RTSP stream (non-P1 printer built-in camera) — always ExoPlayer
-        if (showMainStream && internalRtspPlayer != null) {
-            RtspStreamCard(player = internalRtspPlayer, onClick = onOpenInternalRtspFullscreen, isRelayed = isRelayed, onEnterPip = onEnterPip)
-            Spacer(modifier = Modifier.height(VerticalCardPadding))
-        }
+@Composable
+private fun DashboardMediaSection(
+    showMainStream: Boolean,
+    internalRtspPlayer: ExoPlayer?,
+    frame: Bitmap?,
+    fps: Float,
+    isRelayed: Boolean,
+    rtspPlayer: ExoPlayer?,
+    externalVlcContent: (@Composable (Modifier) -> Unit)?,
+    isLightOn: Boolean?,
+    isMqttConnected: Boolean,
+    onOpenFullscreen: () -> Unit,
+    onOpenInternalRtspFullscreen: () -> Unit,
+    onOpenRtspFullscreen: () -> Unit,
+    onEnterPip: (() -> Unit)?,
+    onToggleLight: (Boolean) -> Unit,
+    onShowMainStreamChanged: (Boolean) -> Unit,
+) {
+    val context = LocalContext.current
 
-        // External RTSP stream
-        if (rtspPlayer != null) {
-            RtspStreamCard(player = rtspPlayer, onClick = onOpenRtspFullscreen, isRelayed = isRelayed, onEnterPip = onEnterPip)
-        } else if (externalVlcContent != null) {
-            VlcRtspStreamCard(vlcContent = externalVlcContent, onClick = onOpenRtspFullscreen, onEnterPip = onEnterPip)
-            Spacer(modifier = Modifier.height(VerticalCardPadding))
-        }
-
-        // Chamber light and camera stream switches
+    // Mini video preview
+    if (showMainStream && internalRtspPlayer == null) {
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
         ) {
-            Row(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = HorizontalCardPadding, vertical = VerticalCardPadding),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
+                    .aspectRatio(16f / 9f)
+                    .background(Color.Black)
+                    .clickable { onOpenFullscreen() },
+                contentAlignment = Alignment.Center,
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.chamber_light),
-                        style = MaterialTheme.typography.bodyLarge,
+                if (frame != null) {
+                    Image(
+                        bitmap = frame.asImageBitmap(),
+                        contentDescription = stringResource(R.string.cd_camera_preview),
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Fit,
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    if (isMqttConnected && isLightOn == null) {
-                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                    } else {
-                        Switch(
-                            checked = isLightOn == true,
-                            onCheckedChange = { onToggleLight(it) },
-                            enabled = isMqttConnected && isLightOn != null,
-                        )
+                }
+
+                // FPS badge
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .padding(8.dp)
+                        .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.fps, fps),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                    )
+                }
+
+                // Relayed badge and PiP button
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (isRelayed) {
+                        Box(
+                            modifier = Modifier
+                                .background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.relayed),
+                                color = Color.White,
+                                fontSize = 12.sp,
+                            )
+                        }
+                    }
+                    if (onEnterPip != null) {
+                        IconButton(
+                            onClick = onEnterPip,
+                            modifier = Modifier
+                                .size(32.dp)
+                                .background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.PictureInPictureAlt,
+                                contentDescription = stringResource(R.string.cd_pip),
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = stringResource(R.string.camera),
-                        style = MaterialTheme.typography.bodyLarge,
+
+                if (frame != null) {
+                    ScreenshotButton(
+                        onClick = { shareScreenshot(context, frame) },
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    }
+
+    // Internal RTSP stream (non-P1 printer built-in camera) — always ExoPlayer
+    if (showMainStream && internalRtspPlayer != null) {
+        RtspStreamCard(player = internalRtspPlayer, onClick = onOpenInternalRtspFullscreen, isRelayed = isRelayed, onEnterPip = onEnterPip)
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    }
+
+    // External RTSP stream
+    if (rtspPlayer != null) {
+        RtspStreamCard(player = rtspPlayer, onClick = onOpenRtspFullscreen, isRelayed = isRelayed, onEnterPip = onEnterPip)
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    } else if (externalVlcContent != null) {
+        VlcRtspStreamCard(vlcContent = externalVlcContent, onClick = onOpenRtspFullscreen, onEnterPip = onEnterPip)
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    }
+
+    // Chamber light and camera stream switches
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = HorizontalCardPadding, vertical = VerticalCardPadding),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.chamber_light),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                if (isMqttConnected && isLightOn == null) {
+                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                } else {
                     Switch(
-                        checked = showMainStream,
-                        onCheckedChange = onShowMainStreamChanged,
+                        checked = isLightOn == true,
+                        onCheckedChange = { onToggleLight(it) },
+                        enabled = isMqttConnected && isLightOn != null,
                     )
                 }
             }
-        }
-
-        Spacer(modifier = Modifier.height(VerticalCardPadding))
-
-        // Status
-        PrintStatusCard(
-            printerStatus = printerStatus,
-            onPrinterActionCommand = onPrinterActionCommand,
-        )
-
-        Spacer(modifier = Modifier.height(VerticalCardPadding))
-
-        // Nozzle, Bed, Chamber & Fan speeds. Collected into a list and laid out in
-        // rows of up to three so the cards stay readable on low-res displays
-        // instead of crowding a single six-wide row.
-        val nozzleCards = mutableListOf<StatusCardSpec>()
-        val statusCards = mutableListOf<StatusCardSpec>()
-        if (printerStatus.nozzles.size >= 2) {
-            // Dual-nozzle printers (X2D/H2D): one card per nozzle, Left (id 1) before Right (id 0)
-            printerStatus.nozzles.sortedByDescending { it.id }.forEachIndexed { index, nz ->
-                val title = when (nz.id) {
-                    0 -> stringResource(R.string.right_nozzle)
-                    1 -> stringResource(R.string.left_nozzle)
-                    else -> stringResource(R.string.nozzle_n, index + 1)
-                }
-                val temps = if (nz.temper != null && nz.targetTemper != null) {
-                    stringResource(R.string.temp_current_target, nz.temper, nz.targetTemper)
-                } else {
-                    stringResource(R.string.temp_unknown)
-                }
-                val details = listOfNotNull(
-                    nz.diameter.takeIf { it > 0f }?.let { stringResource(R.string.nozzle_diameter_mm, it) },
-                    nz.wear.takeIf { it > 0 }?.let { stringResource(R.string.nozzle_wear, it) },
-                ).joinToString(" ")
-                nozzleCards += StatusCardSpec(
-                    title = title,
-                    iconRes = R.drawable.ic_nozzle,
-                    value = listOf(temps, nozzleTypeLabel(nz.type), details).filter { it.isNotEmpty() }.joinToString("\n"),
-                    onClick = { nozzleDialogTool = nz.id },
-                    active = nz.active,
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.camera),
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Switch(
+                    checked = showMainStream,
+                    onCheckedChange = onShowMainStreamChanged,
                 )
             }
-        } else {
-            statusCards += StatusCardSpec(
-                title = stringResource(R.string.nozzle),
+        }
+    }
+}
+
+@Composable
+private fun DashboardAssetsSection(
+    printerStatus: PrinterStatus,
+    series: PrinterSeries,
+    isEnclosed: Boolean,
+    isLandscape: Boolean,
+    onPrinterActionCommand: (String) -> Unit,
+    onShowNozzleDialog: () -> Unit,
+    onShowNozzleToolDialog: (Int) -> Unit,
+    onShowBedDialog: () -> Unit,
+    onShowChamberDialog: () -> Unit,
+    onShowPartFanDialog: () -> Unit,
+    onShowAuxFanDialog: () -> Unit,
+    onShowChamberFanDialog: () -> Unit,
+    onShowDryingDialog: (String) -> Unit,
+    onEditFilament: (FilamentEditTarget) -> Unit,
+) {
+    // Status
+    PrintStatusCard(
+        printerStatus = printerStatus,
+        onPrinterActionCommand = onPrinterActionCommand,
+    )
+
+    Spacer(modifier = Modifier.height(VerticalCardPadding))
+
+    // Nozzle, Bed, Chamber & Fan speeds. Collected into a list and laid out in
+    // rows of up to three so the cards stay readable on low-res displays
+    // instead of crowding a single six-wide row.
+    val nozzleCards = mutableListOf<StatusCardSpec>()
+    val statusCards = mutableListOf<StatusCardSpec>()
+    if (printerStatus.nozzles.size >= 2) {
+        // Dual-nozzle printers (X2D/H2D): one card per nozzle, Left (id 1) before Right (id 0)
+        printerStatus.nozzles.sortedByDescending { it.id }.forEachIndexed { index, nz ->
+            val title = when (nz.id) {
+                0 -> stringResource(R.string.right_nozzle)
+                1 -> stringResource(R.string.left_nozzle)
+                else -> stringResource(R.string.nozzle_n, index + 1)
+            }
+            val temps = if (nz.temper != null && nz.targetTemper != null) {
+                stringResource(R.string.temp_current_target, nz.temper, nz.targetTemper)
+            } else {
+                stringResource(R.string.temp_unknown)
+            }
+            val details = listOfNotNull(
+                nz.diameter.takeIf { it > 0f }?.let { stringResource(R.string.nozzle_diameter_mm, it) },
+                nz.wear.takeIf { it > 0 }?.let { stringResource(R.string.nozzle_wear, it) },
+            ).joinToString(" ")
+            nozzleCards += StatusCardSpec(
+                title = title,
                 iconRes = R.drawable.ic_nozzle,
-                value = stringResource(R.string.temp_current_target, printerStatus.nozzleTemper, printerStatus.nozzleTargetTemper),
-                onClick = { showNozzleDialog = true },
+                value = listOf(temps, nozzleTypeLabel(nz.type), details).filter { it.isNotEmpty() }.joinToString("\n"),
+                onClick = { onShowNozzleToolDialog(nz.id) },
+                active = nz.active,
             )
         }
+    } else {
         statusCards += StatusCardSpec(
-            title = stringResource(R.string.bed),
-            iconRes = R.drawable.ic_bed,
-            value = stringResource(R.string.temp_current_target, printerStatus.bedTemper, printerStatus.bedTargetTemper),
-            onClick = { showBedDialog = true },
+            title = stringResource(R.string.nozzle),
+            iconRes = R.drawable.ic_nozzle,
+            value = stringResource(R.string.temp_current_target, printerStatus.nozzleTemper, printerStatus.nozzleTargetTemper),
+            onClick = onShowNozzleDialog,
         )
-        if (series.hasChamberTemp) {
+    }
+    statusCards += StatusCardSpec(
+        title = stringResource(R.string.bed),
+        iconRes = R.drawable.ic_bed,
+        value = stringResource(R.string.temp_current_target, printerStatus.bedTemper, printerStatus.bedTargetTemper),
+        onClick = onShowBedDialog,
+    )
+    if (series.hasChamberTemp) {
+        statusCards += StatusCardSpec(
+            title = stringResource(R.string.chamber),
+            iconRes = R.drawable.ic_chamber_temp,
+            value = if (series.maxChamberTemp != null) {
+                stringResource(R.string.temp_current_target, printerStatus.chamberTemper, printerStatus.chamberTargetTemper)
+            } else {
+                stringResource(R.string.temp_celsius, printerStatus.chamberTemper.toInt())
+            },
+            onClick = if (series.maxChamberTemp != null) onShowChamberDialog else null,
+        )
+    }
+    statusCards += StatusCardSpec(
+        title = stringResource(R.string.part_fan),
+        iconRes = R.drawable.ic_part_fan,
+        value = stringResource(R.string.percent, fanSpeedPercent(printerStatus.coolingFanSpeed)),
+        onClick = onShowPartFanDialog,
+    )
+    if (isEnclosed) {
+        statusCards += StatusCardSpec(
+            title = stringResource(R.string.aux_fan),
+            iconRes = R.drawable.ic_aux_fan,
+            value = stringResource(R.string.percent, fanSpeedPercent(printerStatus.bigFan1Speed)),
+            onClick = onShowAuxFanDialog,
+        )
+        statusCards += StatusCardSpec(
+            title = stringResource(R.string.chamber_fan),
+            iconRes = R.drawable.ic_chamber_fan,
+            value = stringResource(R.string.percent, fanSpeedPercent(printerStatus.bigFan2Speed)),
+            onClick = onShowChamberFanDialog,
+        )
+    }
+    if (printerStatus.remoteDrySupported) {
+        val dryers = printerStatus.amsUnits.mapNotNull { unit -> unit.dryer?.let { unit to it } }
+        dryers.forEach { (unit, dryer) ->
+            val amsId = unit.id.toIntOrNull() ?: 0
             statusCards += StatusCardSpec(
-                title = stringResource(R.string.chamber),
-                iconRes = R.drawable.ic_chamber_temp,
-                value = if (series.maxChamberTemp != null) {
-                    stringResource(R.string.temp_current_target, printerStatus.chamberTemper, printerStatus.chamberTargetTemper)
+                title = if (dryers.size == 1) {
+                    stringResource(R.string.ams_drying)
                 } else {
-                    stringResource(R.string.temp_celsius, printerStatus.chamberTemper.toInt())
+                    // Unit names as on the printer: A-D, HT-A for an AMS HT.
+                    stringResource(R.string.ams_drying_unit, if (amsId >= 128) "HT-${'A' + (amsId - 128)}" else "${'A' + amsId}")
                 },
-                onClick = if (series.maxChamberTemp != null) { { showChamberDialog = true } } else null,
+                iconRes = R.drawable.ic_ams_dry,
+                value = if (dryer.status == 2) {
+                    stringResource(R.string.ams_dry_card_drying, dryer.targetTemp, dryer.minutesLeft / 60, dryer.minutesLeft % 60)
+                } else {
+                    dryStatusLabel(dryer.status)
+                },
+                onClick = { onShowDryingDialog(unit.id) },
+                active = !dryer.idle,
             )
         }
-        statusCards += StatusCardSpec(
-            title = stringResource(R.string.part_fan),
-            iconRes = R.drawable.ic_part_fan,
-            value = stringResource(R.string.percent, fanSpeedPercent(printerStatus.coolingFanSpeed)),
-            onClick = { showPartFanDialog = true },
-        )
-        if (isEnclosed) {
-            statusCards += StatusCardSpec(
-                title = stringResource(R.string.aux_fan),
-                iconRes = R.drawable.ic_aux_fan,
-                value = stringResource(R.string.percent, fanSpeedPercent(printerStatus.bigFan1Speed)),
-                onClick = { showAuxFanDialog = true },
-            )
-            statusCards += StatusCardSpec(
-                title = stringResource(R.string.chamber_fan),
-                iconRes = R.drawable.ic_chamber_fan,
-                value = stringResource(R.string.percent, fanSpeedPercent(printerStatus.bigFan2Speed)),
-                onClick = { showChamberFanDialog = true },
-            )
-        }
-        if (printerStatus.remoteDrySupported) {
-            val dryers = printerStatus.amsUnits.mapNotNull { unit -> unit.dryer?.let { unit to it } }
-            dryers.forEach { (unit, dryer) ->
-                val amsId = unit.id.toIntOrNull() ?: 0
-                statusCards += StatusCardSpec(
-                    title = if (dryers.size == 1) {
-                        stringResource(R.string.ams_drying)
-                    } else {
-                        // Unit names as on the printer: A-D, HT-A for an AMS HT.
-                        stringResource(R.string.ams_drying_unit, if (amsId >= 128) "HT-${'A' + (amsId - 128)}" else "${'A' + amsId}")
-                    },
-                    iconRes = R.drawable.ic_ams_dry,
-                    value = if (dryer.status == 2) {
-                        stringResource(R.string.ams_dry_card_drying, dryer.targetTemp, dryer.minutesLeft / 60, dryer.minutesLeft % 60)
-                    } else {
-                        dryStatusLabel(dryer.status)
-                    },
-                    onClick = { dryingDialogAmsId = unit.id },
-                    active = !dryer.idle,
+    }
+    // The two nozzle cards get a row of their own, left nozzle on the left, wide enough
+    // for the nozzle material line.
+    if (nozzleCards.isNotEmpty()) {
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            nozzleCards.forEach { card ->
+                IconStatusCard(
+                    title = card.title,
+                    iconRes = card.iconRes,
+                    value = card.value,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = card.onClick,
+                    active = card.active,
                 )
             }
         }
-        // The two nozzle cards get a row of their own, left nozzle on the left, wide enough
-        // for the nozzle material line.
-        if (nozzleCards.isNotEmpty()) {
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                nozzleCards.forEach { card ->
-                    IconStatusCard(
-                        title = card.title,
-                        iconRes = card.iconRes,
-                        value = card.value,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        onClick = card.onClick,
-                        active = card.active,
-                    )
-                }
+        Spacer(modifier = Modifier.height(8.dp))
+    }
+    // In landscape (or once there are six cards), keep to rows of three so cards
+    // stay readable instead of crowding a single row.
+    val cardsPerRow = if (isLandscape || nozzleCards.size + statusCards.size > 5) 3 else statusCards.size
+    statusCards.chunked(cardsPerRow).forEachIndexed { rowIndex, rowCards ->
+        if (rowIndex > 0) Spacer(modifier = Modifier.height(8.dp))
+        Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            rowCards.forEach { card ->
+                IconStatusCard(
+                    title = card.title,
+                    iconRes = card.iconRes,
+                    value = card.value,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = card.onClick,
+                    active = card.active,
+                )
             }
-            Spacer(modifier = Modifier.height(8.dp))
-        }
-        // Only split into rows of three once there are six cards; five or fewer
-        // stay on a single row.
-        val cardsPerRow = if (nozzleCards.size + statusCards.size > 5) 3 else statusCards.size
-        statusCards.chunked(cardsPerRow).forEachIndexed { rowIndex, rowCards ->
-            if (rowIndex > 0) Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowCards.forEach { card ->
-                    IconStatusCard(
-                        title = card.title,
-                        iconRes = card.iconRes,
-                        value = card.value,
-                        modifier = Modifier.weight(1f).fillMaxHeight(),
-                        onClick = card.onClick,
-                        active = card.active,
-                    )
-                }
-                // Pad short final rows so cards keep a consistent width across rows.
-                repeat(3 - rowCards.size) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
+            // Pad short final rows so cards keep a consistent width across rows.
+            repeat(cardsPerRow - rowCards.size) {
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
+    }
 
-        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    Spacer(modifier = Modifier.height(VerticalCardPadding))
 
-        // AMS cards — full-width AMS, half-width AMS-HT + External Spool
-        val fullWidthAms = printerStatus.amsUnits.filter { it.model.isEmpty() || it.model.equals("AMS", ignoreCase = true) }
-        val halfWidthAms = printerStatus.amsUnits.filter { it.model.isNotEmpty() && !it.model.equals("AMS", ignoreCase = true) }
+    // AMS cards — full-width AMS, half-width AMS-HT + External Spool
+    val fullWidthAms = printerStatus.amsUnits.filter { it.model.isEmpty() || it.model.equals("AMS", ignoreCase = true) }
+    val halfWidthAms = printerStatus.amsUnits.filter { it.model.isNotEmpty() && !it.model.equals("AMS", ignoreCase = true) }
 
-        // Dual-nozzle printers (two external spool holders): tag each AMS with the nozzle it
-        // feeds (0 = right, 1 = left), and hide the external spool of a nozzle fed by an AMS.
-        val dualNozzle = printerStatus.extSpools.size >= 2
-        val leftLabel = stringResource(R.string.nozzle_side_left)
-        val rightLabel = stringResource(R.string.nozzle_side_right)
-        fun amsNozzleLabel(unit: AmsUnit): String? = if (!dualNozzle) null else when (unit.nozzleId) {
-            0 -> rightLabel
-            1 -> leftLabel
-            else -> null
-        }
-        val amsNozzles = printerStatus.amsUnits.mapNotNull { it.nozzleId }.toSet()
+    // Dual-nozzle printers (two external spool holders): tag each AMS with the nozzle it
+    // feeds (0 = right, 1 = left), and hide the external spool of a nozzle fed by an AMS.
+    val dualNozzle = printerStatus.extSpools.size >= 2
+    val leftLabel = stringResource(R.string.nozzle_side_left)
+    val rightLabel = stringResource(R.string.nozzle_side_right)
+    fun amsNozzleLabel(unit: AmsUnit): String? = if (!dualNozzle) null else when (unit.nozzleId) {
+        0 -> rightLabel
+        1 -> leftLabel
+        else -> null
+    }
+    val amsNozzles = printerStatus.amsUnits.mapNotNull { it.nozzleId }.toSet()
 
-        for (amsUnit in fullWidthAms) {
-            AmsCard(amsUnit, trayNow = printerStatus.trayNow, nozzleLabel = amsNozzleLabel(amsUnit)) { tray ->
-                filamentEditTarget = FilamentEditTarget(
+    for (amsUnit in fullWidthAms) {
+        AmsCard(amsUnit, trayNow = printerStatus.trayNow, nozzleLabel = amsNozzleLabel(amsUnit)) { tray ->
+            onEditFilament(
+                FilamentEditTarget(
                     amsId = amsUnit.id.toIntOrNull() ?: 0,
                     trayId = tray.id.toIntOrNull() ?: 0,
                     type = tray.trayType,
                     color = tray.trayColor,
                     trayInfoIdx = tray.trayInfoIdx,
                 )
-            }
-            Spacer(modifier = Modifier.height(VerticalCardPadding))
+            )
         }
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    }
 
-        // External spools: one per nozzle on dual-nozzle printers (X2D/H2D, vir_slot ids
-        // 254 = left, 255 = right — Left first to match the nozzle cards), otherwise the
-        // single vt_tray / vir_slot spool. A holder whose nozzle has an AMS attached is hidden,
-        // unless it is the one currently loaded.
-        val extSpoolItems: List<ExtSpoolItem> = if (dualNozzle) {
-            printerStatus.extSpools.sortedBy { it.id }.filter { spool ->
-                val nozzle = when (spool.id) {
+    // External spools: one per nozzle on dual-nozzle printers (X2D/H2D, vir_slot ids
+    // 254 = left, 255 = right — Left first to match the nozzle cards), otherwise the
+    // single vt_tray / vir_slot spool. A holder whose nozzle has an AMS attached is hidden,
+    // unless it is the one currently loaded.
+    val extSpoolItems: List<ExtSpoolItem> = if (dualNozzle) {
+        printerStatus.extSpools.sortedBy { it.id }.filter { spool ->
+            val nozzle = when (spool.id) {
+                "254" -> 1
+                "255" -> 0
+                else -> null
+            }
+            val inUse = printerStatus.trayNow == "254" && printerStatus.activeExtSpoolId == spool.id
+            nozzle == null || nozzle !in amsNozzles || inUse
+        }.map { spool ->
+            ExtSpoolItem(
+                tray = spool.tray,
+                title = when (spool.id) {
+                    "254" -> stringResource(R.string.external_spool_left)
+                    "255" -> stringResource(R.string.external_spool_right)
+                    else -> stringResource(R.string.external_spool)
+                },
+                isActive = printerStatus.trayNow == "254" && printerStatus.activeExtSpoolId == spool.id,
+                nozzle = when (spool.id) {
                     "254" -> 1
                     "255" -> 0
                     else -> null
-                }
-                val inUse = printerStatus.trayNow == "254" && printerStatus.activeExtSpoolId == spool.id
-                nozzle == null || nozzle !in amsNozzles || inUse
-            }.map { spool ->
-                ExtSpoolItem(
-                    tray = spool.tray,
-                    title = when (spool.id) {
-                        "254" -> stringResource(R.string.external_spool_left)
-                        "255" -> stringResource(R.string.external_spool_right)
-                        else -> stringResource(R.string.external_spool)
-                    },
-                    isActive = printerStatus.trayNow == "254" && printerStatus.activeExtSpoolId == spool.id,
-                    nozzle = when (spool.id) {
-                        "254" -> 1
-                        "255" -> 0
-                        else -> null
-                    },
-                    target = FilamentEditTarget(
-                        amsId = 255,
-                        trayId = 254,
-                        type = spool.tray?.trayType ?: "",
-                        color = spool.tray?.trayColor ?: "",
-                        trayInfoIdx = spool.tray?.trayInfoIdx ?: "",
-                        extSpoolId = spool.id.toIntOrNull(),
-                    ),
-                )
-            }
-        } else {
-            listOf(
-                ExtSpoolItem(
-                    tray = printerStatus.vtTray,
-                    title = stringResource(R.string.external_spool),
-                    isActive = printerStatus.trayNow == "254",
-                    target = FilamentEditTarget(
-                        amsId = 255,
-                        trayId = 254,
-                        type = printerStatus.vtTray?.trayType ?: "",
-                        color = printerStatus.vtTray?.trayColor ?: "",
-                        trayInfoIdx = printerStatus.vtTray?.trayInfoIdx ?: "",
-                    ),
-                )
+                },
+                target = FilamentEditTarget(
+                    amsId = 255,
+                    trayId = 254,
+                    type = spool.tray?.trayType ?: "",
+                    color = spool.tray?.trayColor ?: "",
+                    trayInfoIdx = spool.tray?.trayInfoIdx ?: "",
+                    extSpoolId = spool.id.toIntOrNull(),
+                ),
             )
         }
+    } else {
+        listOf(
+            ExtSpoolItem(
+                tray = printerStatus.vtTray,
+                title = stringResource(R.string.external_spool),
+                isActive = printerStatus.trayNow == "254",
+                target = FilamentEditTarget(
+                    amsId = 255,
+                    trayId = 254,
+                    type = printerStatus.vtTray?.trayType ?: "",
+                    color = printerStatus.vtTray?.trayColor ?: "",
+                    trayInfoIdx = printerStatus.vtTray?.trayInfoIdx ?: "",
+                ),
+            )
+        )
+    }
 
-        fun halfAmsCard(unit: AmsUnit): @Composable (Modifier) -> Unit = { mod ->
-            AmsCard(unit, modifier = mod, trayNow = printerStatus.trayNow, nozzleLabel = amsNozzleLabel(unit)) { tray ->
-                filamentEditTarget = FilamentEditTarget(
+    fun halfAmsCard(unit: AmsUnit): @Composable (Modifier) -> Unit = { mod ->
+        AmsCard(unit, modifier = mod, trayNow = printerStatus.trayNow, nozzleLabel = amsNozzleLabel(unit)) { tray ->
+            onEditFilament(
+                FilamentEditTarget(
                     amsId = unit.id.toIntOrNull() ?: 0,
                     trayId = tray.id.toIntOrNull() ?: 0,
                     type = tray.trayType,
                     color = tray.trayColor,
                     trayInfoIdx = tray.trayInfoIdx,
                 )
-            }
-        }
-        fun extCard(item: ExtSpoolItem): @Composable (Modifier) -> Unit = { mod ->
-            ExternalSpoolCard(item.tray, title = item.title, modifier = mod, isActive = item.isActive) {
-                filamentEditTarget = item.target
-            }
-        }
-
-        // Half-width items: AMS-HT units + External Spool(s), paired into rows. A single
-        // external spool pairs with an odd last AMS-HT (or goes full-width); two external
-        // spools always share their own row; none (AMS on both nozzles) adds nothing.
-        val amsHalfCards = halfWidthAms.map { it.nozzleId to halfAmsCard(it) }
-        val extHalfCards = extSpoolItems.map { it.nozzle to extCard(it) }
-        val halfRows = if (extHalfCards.size == 1) {
-            (amsHalfCards + extHalfCards).chunked(2)
-        } else {
-            amsHalfCards.chunked(2) + extHalfCards.chunked(2)
-        }.map { row ->
-            // Whatever feeds the left nozzle (id 1) sits on the left, like the nozzle cards.
-            if (dualNozzle) row.sortedBy { (nozzle, _) -> if (nozzle == 1) 0 else 1 } else row
-        }
-        for (rowCards in halfRows) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
-                horizontalArrangement = Arrangement.spacedBy(HorizontalCardPadding),
-            ) {
-                rowCards.forEach { (_, card) -> card(Modifier.weight(1f).fillMaxHeight()) }
-            }
-            Spacer(modifier = Modifier.height(VerticalCardPadding))
-        }
-
-        val filamentBackupEnabled = printerStatus.filamentBackupEnabled
-        if (filamentBackupEnabled != null && printerStatus.amsUnits.isNotEmpty()) {
-            FilamentBackupCard(
-                enabled = filamentBackupEnabled,
-                groups = printerStatus.filamentBackupGroups.sortedByDescending { it.nozzleId },
-                amsUnits = printerStatus.amsUnits,
-                trayNow = printerStatus.trayNow,
-                nozzleLabel = { nozzleId ->
-                    if (!dualNozzle) null else if (nozzleId == 1) leftLabel else rightLabel
-                },
             )
-            Spacer(modifier = Modifier.height(VerticalCardPadding))
         }
-
-        Spacer(modifier = Modifier.height(32.dp))
-        } // scrollable Column
     }
-    } // Scaffold
-    } // ModalNavigationDrawer
+    fun extCard(item: ExtSpoolItem): @Composable (Modifier) -> Unit = { mod ->
+        ExternalSpoolCard(item.tray, title = item.title, modifier = mod, isActive = item.isActive) {
+            onEditFilament(item.target)
+        }
+    }
+
+    // Half-width items: AMS-HT units + External Spool(s), paired into rows. A single
+    // external spool pairs with an odd last AMS-HT (or goes full-width); two external
+    // spools always share their own row; none (AMS on both nozzles) adds nothing.
+    val amsHalfCards = halfWidthAms.map { it.nozzleId to halfAmsCard(it) }
+    val extHalfCards = extSpoolItems.map { it.nozzle to extCard(it) }
+    val halfRows = if (extHalfCards.size == 1) {
+        (amsHalfCards + extHalfCards).chunked(2)
+    } else {
+        amsHalfCards.chunked(2) + extHalfCards.chunked(2)
+    }.map { row ->
+        // Whatever feeds the left nozzle (id 1) sits on the left, like the nozzle cards.
+        if (dualNozzle) row.sortedBy { (nozzle, _) -> if (nozzle == 1) 0 else 1 } else row
+    }
+    for (rowCards in halfRows) {
+        Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+            horizontalArrangement = Arrangement.spacedBy(HorizontalCardPadding),
+        ) {
+            rowCards.forEach { (_, card) -> card(Modifier.weight(1f).fillMaxHeight()) }
+        }
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    }
+
+    val filamentBackupEnabled = printerStatus.filamentBackupEnabled
+    if (filamentBackupEnabled != null && printerStatus.amsUnits.isNotEmpty()) {
+        FilamentBackupCard(
+            enabled = filamentBackupEnabled,
+            groups = printerStatus.filamentBackupGroups.sortedByDescending { it.nozzleId },
+            amsUnits = printerStatus.amsUnits,
+            trayNow = printerStatus.trayNow,
+            nozzleLabel = { nozzleId ->
+                if (!dualNozzle) null else if (nozzleId == 1) leftLabel else rightLabel
+            },
+        )
+        Spacer(modifier = Modifier.height(VerticalCardPadding))
+    }
 }
 
 @Composable
