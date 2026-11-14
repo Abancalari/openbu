@@ -38,16 +38,29 @@ android {
     }
 
     signingConfigs {
-        // Each value is applied only when present. keystore.properties is not in the repo, so on a
-        // fresh clone all four are absent; a plain `as String` cast failed the entire configuration
-        // phase with "null cannot be cast to non-null type kotlin.String", which made even a debug
-        // build impossible. Left unset the config just yields unsigned release artifacts, while
-        // debug builds keep working off the debug build type's own signing config.
+        val sideloadKeystore = rootProject.file("openbu-sideload.keystore")
+        val useSideloadKey = !keystorePropertiesFile.exists() && sideloadKeystore.exists()
+
+        getByName("debug") {
+            if (useSideloadKey) {
+                storeFile = sideloadKeystore
+                storePassword = "openbuandroid"
+                keyAlias = "openbu"
+                keyPassword = "openbuandroid"
+            }
+        }
         create("release") {
-            (keystoreProperties["keyAlias"] as String?)?.let { keyAlias = it }
-            (keystoreProperties["keyPassword"] as String?)?.let { keyPassword = it }
-            (keystoreProperties["storeFile"] as String?)?.let { storeFile = file(it) }
-            (keystoreProperties["storePassword"] as String?)?.let { storePassword = it }
+            if (keystorePropertiesFile.exists()) {
+                (keystoreProperties["keyAlias"] as String?)?.let { keyAlias = it }
+                (keystoreProperties["keyPassword"] as String?)?.let { keyPassword = it }
+                (keystoreProperties["storeFile"] as String?)?.let { storeFile = file(it) }
+                (keystoreProperties["storePassword"] as String?)?.let { storePassword = it }
+            } else if (useSideloadKey) {
+                storeFile = sideloadKeystore
+                storePassword = "openbuandroid"
+                keyAlias = "openbu"
+                keyPassword = "openbuandroid"
+            }
         }
         create("upload") {
             (keystoreProperties["uploadKeyAlias"] as String?)?.let { keyAlias = it }
@@ -192,6 +205,10 @@ abstract class RenameApkTask : DirtyAwareTask() {
             val abiSuffix = abi?.let { "-$it" } ?: ""
             val dest = outFolder.get().file("${artifactName.get()}$dirty$abiSuffix.apk").asFile
             File(builtArtifact.outputFile).copyTo(dest, overwrite = true)
+            // Always maintain the latest ready-to-sideload APK at the root of the repository
+            val rootApkName = if (abi != null) "openbu-$abi.apk" else "openbu.apk"
+            val rootDest = repoRoot.get().file(rootApkName).asFile
+            dest.copyTo(rootDest, overwrite = true)
             dest
         }
     }

@@ -47,6 +47,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.CastConnected
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Print
@@ -57,6 +59,8 @@ import androidx.compose.material.icons.filled.PictureInPictureAlt
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
+import org.cygnusx1.openbu.cast.CastManager
+import androidx.compose.runtime.collectAsState
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
@@ -197,6 +201,13 @@ fun DashboardScreen(
         mutableFloatStateOf(dashboardPrefs.getFloat("landscape_split_ratio", 0.62f).coerceIn(0.20f, 0.85f))
     }
     var isDraggingSplitter by remember { mutableStateOf(false) }
+    val castManager = remember { CastManager.getInstance(context) }
+    val isCasting by castManager.isCasting.collectAsState()
+    var showCastDialog by remember { mutableStateOf(false) }
+
+    if (showCastDialog) {
+        CastDialog(onDismiss = { showCastDialog = false })
+    }
 
     filamentEditTarget?.let { target ->
         FilamentEditDialog(
@@ -473,6 +484,35 @@ fun DashboardScreen(
                     icon = { Icon(Icons.Filled.Close, contentDescription = null) },
                     modifier = Modifier.padding(horizontal = 12.dp),
                 )
+                NavigationDrawerItem(
+                    label = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Cast to Display")
+                            if (isCasting) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(0xFF00E676))
+                                )
+                            }
+                        }
+                    },
+                    selected = false,
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        showCastDialog = true
+                    },
+                    icon = {
+                        Icon(
+                            imageVector = if (isCasting) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                            contentDescription = null,
+                            tint = if (isCasting) Color(0xFF00E676) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
                 HorizontalDivider(modifier = Modifier.padding(vertical = 12.dp))
                 NavigationDrawerItem(
                     label = { Text(stringResource(R.string.settings)) },
@@ -565,6 +605,13 @@ fun DashboardScreen(
                             )
                         }
                     }
+                }
+                IconButton(onClick = { showCastDialog = true }) {
+                    Icon(
+                        imageVector = if (isCasting) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                        contentDescription = "Cast to Nest Display",
+                        tint = if (isCasting) Color(0xFF00E676) else MaterialTheme.colorScheme.onBackground,
+                    )
                 }
                 IconButton(onClick = { showSpeedDialog = true }) {
                     Icon(
@@ -836,6 +883,13 @@ fun DashboardScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                }
+                IconButton(onClick = { showCastDialog = true }) {
+                    Icon(
+                        imageVector = if (isCasting) Icons.Filled.CastConnected else Icons.Filled.Cast,
+                        contentDescription = "Cast to Nest Display",
+                        tint = if (isCasting) Color(0xFF00E676) else MaterialTheme.colorScheme.onBackground,
+                    )
                 }
                 IconButton(onClick = { showSpeedDialog = true }) {
                     Icon(

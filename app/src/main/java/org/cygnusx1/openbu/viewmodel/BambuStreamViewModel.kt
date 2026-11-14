@@ -552,6 +552,10 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
                 status = statusToPass,
                 printerName = curName,
             )
+            org.cygnusx1.openbu.cast.CastManager.getInstance(app).updatePrinterStatus(
+                status = statusToPass,
+                printerName = curName,
+            )
         } else if (userDisconnected) {
             org.cygnusx1.openbu.notification.PrintProgressNotificationManager.cancel(app)
         }
