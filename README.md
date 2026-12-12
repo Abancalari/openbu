@@ -4,7 +4,7 @@
 <img src="screenshots/openbu-ng-dashboard.png" width="300" alt="Openbu-NG dashboard on a Bambu Lab H2D during a print">
 </p>
 
-Openbu-NG ("next generation") is a fork of [cygnusx-1-org/openbu](https://github.com/cygnusx-1-org/openbu). This section lists what the fork adds on top of upstream `master` (1.0.27), and is kept up to date as the fork changes. The original README follows below the line, unchanged apart from its Discord link and donations section, which are removed; it describes upstream and does not cover any of this.
+Openbu-NG ("next generation") is a fork of [cygnusx-1-org/openbu](https://github.com/cygnusx-1-org/openbu). This section lists what the fork adds on top of upstream `master` (1.0.27), and is kept up to date as the fork changes. The original README follows below the line; it describes upstream and does not cover any of this.
 
 ## Install
 
