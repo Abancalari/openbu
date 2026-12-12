@@ -127,6 +127,6 @@ These were open upstream and are merged here as-is:
 
 ## How this was checked
 
-- On a Bambu Lab H2D during a print: dual-nozzle temperatures, active nozzle highlight, keep-alive (session stable for 5 minutes, previously dropped at 90 s), automatic reconnect.
-- Against a mock printer in an emulator: nozzle material labels, card layout at 320 to 411 dp width, the three confirmations, both chamber light commands, credential masking in logcat.
-- Not yet checked on hardware: chamber light on a real H2-series printer, per-nozzle temperature setting, VLC fullscreen, file manager.
+- On a Bambu Lab H2D during a print: dual-nozzle temperatures, nozzle material labels, active nozzle highlight, keep-alive (session stable for 5 minutes, previously dropped at 90 s), automatic reconnect, chamber light (both strips reported off and on again), the Pause and Stop confirmations (opened and cancelled).
+- Against a mock printer in an emulator: card layout at 320 to 411 dp width, confirming Pause and Resume, credential masking in logcat.
+- Not yet checked on hardware: confirming Pause, Resume or Stop, per-nozzle temperature setting, VLC fullscreen, file manager.
