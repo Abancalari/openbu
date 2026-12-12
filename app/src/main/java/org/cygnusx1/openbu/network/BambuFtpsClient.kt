@@ -273,7 +273,7 @@ class BambuFtpsClient(
     }
 
     private fun sendCommand(cmd: String) {
-        Log.d(TAG, ">>> $cmd")
+        Log.d(TAG, ">>> ${if (cmd.startsWith("PASS ")) "PASS ***" else cmd}")
         val w = writer ?: throw IOException("Not connected")
         w.write("$cmd\r\n".toByteArray())
         w.flush()

@@ -1,5 +1,6 @@
 package org.cygnusx1.openbu.ui
 
+import org.cygnusx1.openbu.network.BambuCameraClient
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -42,7 +43,7 @@ class VlcPlayerHolder(context: Context, private val url: String, tag: String) {
     val videoLayout = VLCVideoLayout(context)
 
     init {
-        Log.d(TAG, "$tag: Creating VLC player for: $url")
+        Log.d(TAG, "$tag: Creating VLC player for: ${BambuCameraClient.redactCredentials(url)}")
         val media = Media(libVlc, Uri.parse(url))
         media.setHWDecoderEnabled(false, true)
         player.media = media
@@ -52,7 +53,7 @@ class VlcPlayerHolder(context: Context, private val url: String, tag: String) {
     }
 
     fun resume() {
-        Log.d(TAG, "Resuming VLC player, reconnecting to: $url")
+        Log.d(TAG, "Resuming VLC player, reconnecting to: ${BambuCameraClient.redactCredentials(url)}")
         player.stop()
         player.detachViews()
         val media = Media(libVlc, Uri.parse(url))

@@ -600,7 +600,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
             }
         } else {
             val internalUrl = BambuCameraClient.buildRtspsUrl(ip, accessCode)
-            Log.d("RTSP", "Non-MJPEG printer (serial=$serialNumber), auto-configuring RTSPS: $internalUrl")
+            Log.d("RTSP", "Non-MJPEG printer (serial=$serialNumber), auto-configuring RTSPS: ${BambuCameraClient.redactCredentials(internalUrl)}")
             _internalRtspUrl.value = internalUrl
         }
 

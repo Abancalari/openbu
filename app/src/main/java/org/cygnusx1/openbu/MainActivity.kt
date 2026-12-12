@@ -39,6 +39,7 @@ import java.security.cert.X509Certificate
 import javax.net.ssl.SSLContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.X509TrustManager
+import org.cygnusx1.openbu.network.BambuCameraClient
 import org.cygnusx1.openbu.data.FilamentRepository
 import org.cygnusx1.openbu.network.Socks5SocketFactory
 import org.cygnusx1.openbu.network.Socks5TlsSslSocketFactory
@@ -173,7 +174,7 @@ class MainActivity : ComponentActivity() {
                 @OptIn(UnstableApi::class)
                 fun createRtspPlayer(url: String, tag: String, retry: RtspRetryState): ExoPlayer {
                     val isRtsps = url.startsWith("rtsps://")
-                    Log.d(tag, "Creating player: isRtsps=$isRtsps, url=$url")
+                    Log.d(tag, "Creating player: isRtsps=$isRtsps, url=${BambuCameraClient.redactCredentials(url)}")
                     val renderersFactory = DefaultRenderersFactory(this@MainActivity)
                         .setEnableDecoderFallback(true)
                     return ExoPlayer.Builder(this@MainActivity, renderersFactory).build().apply {
@@ -236,7 +237,7 @@ class MainActivity : ComponentActivity() {
                 @OptIn(UnstableApi::class)
                 val internalRtspPlayer = remember(internalRtspUrl, rtspReconnectKey, internalRtspRetry.key) {
                     if (internalRtspUrl.isNotBlank()) {
-                        Log.d("RTSP-Internal", "Using ExoPlayer decoder for: $internalRtspUrl")
+                        Log.d("RTSP-Internal", "Using ExoPlayer decoder for: ${BambuCameraClient.redactCredentials(internalRtspUrl)}")
                         createRtspPlayer(internalRtspUrl, "RTSP-Internal", internalRtspRetry)
                     } else null
                 }
@@ -250,7 +251,7 @@ class MainActivity : ComponentActivity() {
                 @OptIn(UnstableApi::class)
                 val rtspPlayer = remember(effectiveRtspUrl, rtspReconnectKey, externalRtspRetry.key, useVlcForRtsp, shouldDisableExternalRtsp) {
                     if (!shouldDisableExternalRtsp && !useVlcForRtsp && effectiveRtspUrl.isNotBlank()) {
-                        Log.d("RTSP-External", "Using ExoPlayer decoder for: $effectiveRtspUrl")
+                        Log.d("RTSP-External", "Using ExoPlayer decoder for: ${BambuCameraClient.redactCredentials(effectiveRtspUrl)}")
                         createRtspPlayer(effectiveRtspUrl, "RTSP-External", externalRtspRetry)
                     } else null
                 }
@@ -259,7 +260,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val externalVlcPlayer = remember(effectiveRtspUrl, rtspReconnectKey, useVlcForRtsp, shouldDisableExternalRtsp) {
                     if (!shouldDisableExternalRtsp && useVlcForRtsp && effectiveRtspUrl.isNotBlank()) {
-                        Log.d("RTSP-External", "Using VLC decoder for: $effectiveRtspUrl")
+                        Log.d("RTSP-External", "Using VLC decoder for: ${BambuCameraClient.redactCredentials(effectiveRtspUrl)}")
                         VlcPlayerHolder(this@MainActivity, effectiveRtspUrl, "RTSP-External")
                     } else null
                 }
@@ -276,7 +277,7 @@ class MainActivity : ComponentActivity() {
                 // VLC does not support SOCKS5 proxy tunneling, so disable when both VLC and relay are active
                 val fullscreenVlcPlayer = remember(effectiveRtspUrl, rtspReconnectKey, showRtspFullscreen, useVlcForRtsp, shouldDisableExternalRtsp) {
                     if (!shouldDisableExternalRtsp && useVlcForRtsp && showRtspFullscreen && effectiveRtspUrl.isNotBlank()) {
-                        Log.d("RTSP-Fullscreen", "Using VLC decoder for fullscreen: $effectiveRtspUrl")
+                        Log.d("RTSP-Fullscreen", "Using VLC decoder for fullscreen: ${BambuCameraClient.redactCredentials(effectiveRtspUrl)}")
                         VlcPlayerHolder(this@MainActivity, effectiveRtspUrl, "RTSP-Fullscreen")
                     } else null
                 }

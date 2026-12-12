@@ -178,6 +178,9 @@ class BambuCameraClient(
         fun buildRtspsUrl(ip: String, accessCode: String, port: Int = DEFAULT_RTSP_PORT): String =
             "$PROTOCOL://$USERNAME:$accessCode@$ip:$port$URL_PATH"
 
+        /** Stream URLs embed the access code (or a camera password); never log them verbatim. */
+        fun redactCredentials(url: String): String = url.replace(Regex("://[^@/]*@"), "://***@")
+
         /** Find the last occurrence of FF D9 (JPEG EOI) in the byte array */
         private fun findEoi(data: ByteArray): Int {
             for (i in data.size - 2 downTo 0) {
