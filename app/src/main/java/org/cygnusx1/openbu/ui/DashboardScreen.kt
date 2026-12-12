@@ -1799,7 +1799,7 @@ private fun TemperatureDialog(
                         presets.forEach { preset ->
                             FilterChip(
                                 selected = targetTemp == preset,
-                                onClick = { targetTemp = preset },
+                                onClick = { targetTemp = preset.coerceAtMost(maxTemp) },
                                 label = { Text(stringResource(R.string.temperature_celsius, preset)) },
                                 trailingIcon = {
                                     Icon(
