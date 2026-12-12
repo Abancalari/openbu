@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -305,34 +306,63 @@ fun DashboardScreen(
             onDismissRequest = { showHmsDialog = false },
             title = { Text(stringResource(R.string.hms_errors)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
                     printerStatus.hmsErrors.forEach { err ->
                         val result = HmsLookup.resolve(context, err.hmsCode, series)
+                        val description = HmsLookup.description(context, serialNumber, err.hmsCode)
+                        // Written with dashes, the way Bambu's wiki and forum write the codes.
+                        val code = err.hmsCode.replace('_', '-')
                         Column {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = err.hmsCode,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                                if (result is HmsWikiResult.NoMatch && result.availablePaths.isNotEmpty()) {
-                                    Text(
-                                        text = stringResource(R.string.available_paths, result.availablePaths.joinToString(", ")),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                            SelectionContainer {
+                                Column {
+                                    if (description != null) {
+                                        Text(
+                                            text = description,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                    }
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = code,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.error,
+                                        )
+                                        if (result is HmsWikiResult.NoMatch && result.availablePaths.isNotEmpty()) {
+                                            Text(
+                                                text = stringResource(R.string.available_paths, result.availablePaths.joinToString(", ")),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
                                 }
                             }
-                            if (result is HmsWikiResult.Match) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                if (result is HmsWikiResult.Match) {
+                                    TextButton(
+                                        onClick = {
+                                            val intent = Intent(Intent.ACTION_VIEW,
+                                                Uri.parse(result.url))
+                                            context.startActivity(intent)
+                                        },
+                                        contentPadding = PaddingValues(0.dp),
+                                    ) {
+                                        Text(stringResource(R.string.view_on_bambu_wiki))
+                                    }
+                                }
                                 TextButton(
                                     onClick = {
-                                        val intent = Intent(Intent.ACTION_VIEW,
-                                            Uri.parse(result.url))
-                                        context.startActivity(intent)
+                                        context.startActivity(Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://www.google.com/search?q=" + Uri.encode("Bambu Lab HMS $code")),
+                                        ))
                                     },
                                     contentPadding = PaddingValues(0.dp),
                                 ) {
-                                    Text(stringResource(R.string.view_on_bambu_wiki))
+                                    Text(stringResource(R.string.search_the_web))
                                 }
                             }
                         }
