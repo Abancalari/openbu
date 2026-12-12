@@ -40,12 +40,26 @@ Local tooling lives outside the repo in `~/.config/openbu/mock/`:
 
 - `mock.py`: dual-nozzle mock printer (MQTT over TLS on 8883). It logs every command the app
   sends to `/tmp/openbu-mock-events.log`, applies pause/resume/stop and light commands to the
-  status it reports, and drops clients that send nothing for 90 s, like the H2D does.
+  status it reports, and drops clients that send nothing for 90 s, like the H2D does. Its
+  AMS 2 Pro has a simulated dryer that follows `ams_filament_drying` commands (a minute of
+  drying passes per second), with PETG in slot 1 and PLA in the others. A JSON list in
+  `/tmp/openbu-mock-dry-reasons`, for example `[1]`, makes it refuse to dry for that reason.
+  The mock starts mid-print; stop the print in the app to test the idle-printer paths.
+- `ftps.py`: mock of the printer's FTPS storage on 9990, for the file manager and Timelapses
+  screens. It serves sample files from `/tmp/openbu-mock-storage` (recreated at every start)
+  and logs every command to the same events log. Deleting and uploading are tested here,
+  never on a real printer's files. The app always connects to port 990, so redirect that
+  inside the emulator once per boot:
+
+      adb -s emulator-5554 root
+      adb -s emulator-5554 shell iptables -t nat -A OUTPUT -p tcp -d 10.0.2.2 --dport 990 -j DNAT --to-destination 10.0.2.2:9990
+
 - `ui.py`: `show [regex]`, `tap <text>`, `shot <file>` against `emulator-5554`.
 
 Steps:
 
     python3 ~/.config/openbu/mock/mock.py &
+    python3 ~/.config/openbu/mock/ftps.py &
     $ANDROID_HOME/emulator/emulator -avd openbu-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
     ./gradlew assembleDirectDebug -Pemulator
     adb -s emulator-5554 install -g app/build/outputs/apk/direct/debug/*x86_64.apk
@@ -57,6 +71,7 @@ In the app: Manual entry, IP `10.0.2.2`, any 8-character access code, serial `09
   headless: screenshots are black, so read the screen with `uiautomator dump` (`ui.py show`).
   Text bounds in the dump are enough to check wrapping and layout.
 - The image has no soft keyboard, so a BACK key press leaves the app.
+- The image has no file picker either, so uploads cannot be started there.
 - `adb shell wm size 720x1600` with `wm density 320` or `360` simulates narrow phones.
 - Always pass `-s emulator-5554`; a phone may be attached at the same time.
 
@@ -68,7 +83,7 @@ In the app: Manual entry, IP `10.0.2.2`, any 8-character access code, serial `09
 - Connection details of the test printer are in `~/.config/openbu/*.json`. They are not part
   of the repo: never commit them or print them.
 - Reading status is fine. Ask before sending anything that changes the printer: temperatures,
-  fans, pause/resume/stop, lights, filament settings.
+  fans, pause/resume/stop, lights, filament settings, AMS drying.
 - MQTT health shows in logcat under the tags `BambuMqtt` and `AutoReconnect`. "MQTT connection
   lost" about 90 s after connecting means the keep-alive ping is broken.
 - Settings > Debug > Debug logging dumps every full report to logcat. Turn it off afterwards.
