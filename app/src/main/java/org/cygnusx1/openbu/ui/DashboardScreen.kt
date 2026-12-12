@@ -147,6 +147,7 @@ fun DashboardScreen(
     availablePrinters: List<SavedPrinter> = emptyList(),
     onSelectPrinter: (SavedPrinter) -> Unit = {},
     showMainStream: Boolean,
+    onShowMainStreamChanged: (Boolean) -> Unit,
     internalRtspPlayer: ExoPlayer?,
     rtspPlayer: ExoPlayer?,
     externalVlcContent: (@Composable (Modifier) -> Unit)? = null,
@@ -753,7 +754,7 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(VerticalCardPadding))
         }
 
-        // Chamber light control
+        // Chamber light and camera stream switches
         Card(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(12.dp),
@@ -765,18 +766,31 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = stringResource(R.string.chamber_light),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-
-                if (isMqttConnected && isLightOn == null) {
-                    CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
-                } else {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.chamber_light),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    if (isMqttConnected && isLightOn == null) {
+                        CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                    } else {
+                        Switch(
+                            checked = isLightOn == true,
+                            onCheckedChange = { onToggleLight(it) },
+                            enabled = isMqttConnected && isLightOn != null,
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = stringResource(R.string.camera),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
                     Switch(
-                        checked = isLightOn == true,
-                        onCheckedChange = { onToggleLight(it) },
-                        enabled = isMqttConnected && isLightOn != null,
+                        checked = showMainStream,
+                        onCheckedChange = onShowMainStreamChanged,
                     )
                 }
             }

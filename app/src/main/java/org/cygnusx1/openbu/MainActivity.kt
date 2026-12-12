@@ -235,13 +235,14 @@ class MainActivity : ComponentActivity() {
 
                 // Internal RTSP player (non-P1 printer built-in camera) — always ExoPlayer
                 @OptIn(UnstableApi::class)
-                val internalRtspPlayer = remember(internalRtspUrl, rtspReconnectKey, internalRtspRetry.key) {
-                    if (internalRtspUrl.isNotBlank()) {
+                // No player while the camera is switched off, so no video is pulled from the printer.
+                val internalRtspPlayer = remember(internalRtspUrl, showMainStream, rtspReconnectKey, internalRtspRetry.key) {
+                    if (showMainStream && internalRtspUrl.isNotBlank()) {
                         Log.d("RTSP-Internal", "Using ExoPlayer decoder for: ${BambuCameraClient.redactCredentials(internalRtspUrl)}")
                         createRtspPlayer(internalRtspUrl, "RTSP-Internal", internalRtspRetry)
                     } else null
                 }
-                DisposableEffect(internalRtspUrl, rtspReconnectKey, internalRtspRetry.key) {
+                DisposableEffect(internalRtspUrl, showMainStream, rtspReconnectKey, internalRtspRetry.key) {
                     onDispose { internalRtspPlayer?.release() }
                 }
 
@@ -642,6 +643,7 @@ class MainActivity : ComponentActivity() {
                             availablePrinters = savedPrinters + mockPrinters,
                             onSelectPrinter = { printer -> viewModel.switchToPrinter(printer) },
                             showMainStream = showMainStream,
+                            onShowMainStreamChanged = { viewModel.setShowMainStream(it) },
                             internalRtspPlayer = internalRtspPlayer,
                             rtspPlayer = rtspPlayer,
                             externalVlcContent = externalVlcContent,

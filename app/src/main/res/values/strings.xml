@@ -153,6 +153,7 @@
     <string name="camera_two_connection_warning">Warning: Printer\'s internal camera may have a two connection limit</string>
     <string name="hms_error_label">HMS error(s)</string>
     <string name="chamber_light">Chamber Light</string>
+    <string name="camera">Camera</string>
     <string name="empty">Empty</string>
     <string name="external_spool">External Spool</string>
     <string name="external_spool_left">External Spool (Left)</string>
