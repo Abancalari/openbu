@@ -211,7 +211,7 @@ fun FileManagerScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable { onNavigateUp() }
+                                        .clickable(enabled = transferProgress == null) { onNavigateUp() }
                                         .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -231,15 +231,19 @@ fun FileManagerScreen(
                         items(fileList, key = { it.name }) { entry ->
                             FileEntryRow(
                                 entry = entry,
+                                // One FTPS control connection: a second command mid-transfer
+                                // would interleave with it.
                                 onClick = {
-                                    if (entry.isDirectory) {
-                                        onNavigateTo(entry.name)
-                                    } else {
-                                        onDownloadFile(entry)
+                                    if (transferProgress == null) {
+                                        if (entry.isDirectory) {
+                                            onNavigateTo(entry.name)
+                                        } else {
+                                            onDownloadFile(entry)
+                                        }
                                     }
                                 },
                                 onLongClick = {
-                                    if (!entry.isDirectory) {
+                                    if (transferProgress == null && !entry.isDirectory) {
                                         fileToDelete = entry
                                     }
                                 },
