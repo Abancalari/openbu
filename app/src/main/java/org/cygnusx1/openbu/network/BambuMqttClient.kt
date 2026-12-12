@@ -900,6 +900,40 @@ class BambuMqttClient(
             }
         }
 
+        // "AMS filament backup" setting: bit 18 of the hex cfg word on printers that send
+        // one (H2/X2 series), bit 10 of home_flag on the others.
+        val filamentBackupEnabled = when {
+            print.has("cfg") -> print.optString("cfg").toLongOrNull(16)
+                ?.let { (it shr 18) and 1L == 1L } ?: current.filamentBackupEnabled
+            print.has("home_flag") -> (print.optInt("home_flag") shr 10) and 1 == 1
+            else -> current.filamentBackupEnabled
+        }
+
+        // Each filam_bak entry is a bitmask of the slots that back each other up. Bit
+        // index = AMS id * 4 + slot; AMS HT units (ids from 128) use bit 16 + (id - 128).
+        // Single-nozzle printers report the list at the top level, dual-nozzle ones per
+        // extruder.
+        fun backupGroups(masks: JSONArray, nozzleId: Int) = (0 until masks.length()).map { i ->
+            val mask = masks.optInt(i)
+            FilamentBackupGroup(
+                nozzleId = nozzleId,
+                slots = (0 until 24).filter { (mask shr it) and 1 == 1 }.map { bit ->
+                    if (bit < 16) bit / 4 to bit % 4 else 128 + bit - 16 to 0
+                },
+            )
+        }
+        var filamentBackupGroups = current.filamentBackupGroups
+        print.optJSONArray("filam_bak")?.let { filamentBackupGroups = backupGroups(it, 0) }
+        if (extruderInfo != null) {
+            for (i in 0 until extruderInfo.length()) {
+                val info = extruderInfo.getJSONObject(i)
+                val masks = info.optJSONArray("filam_bak") ?: continue
+                val nozzleId = info.optInt("id", i)
+                filamentBackupGroups = filamentBackupGroups.filter { it.nozzleId != nozzleId } +
+                    backupGroups(masks, nozzleId)
+            }
+        }
+
         // Parse s_obj: JSON array of skipped object IDs
         val skippedObjects = if (print.has("s_obj")) {
             val arr = print.optJSONArray("s_obj")
@@ -995,6 +1029,8 @@ class BambuMqttClient(
             extSpools = extSpools,
             activeExtSpoolId = activeExtSpoolId,
             trayNow = trayNow,
+            filamentBackupEnabled = filamentBackupEnabled,
+            filamentBackupGroups = filamentBackupGroups,
             spdLvl = spdLvl,
             skippedObjects = skippedObjects,
             hmsErrors = hmsErrors,

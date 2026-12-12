@@ -151,6 +151,10 @@
     <string name="ams_nozzle_label">%1$s · %2$s</string>
     <string name="nozzle_side_left">Left</string>
     <string name="nozzle_side_right">Right</string>
+    <string name="filament_backup">Filament Backup</string>
+    <string name="filament_backup_on">On</string>
+    <string name="filament_backup_off">Off</string>
+    <string name="filament_backup_no_groups">No two slots hold the same filament, so there is no spare spool.</string>
     <string name="nozzle">Nozzle</string>
     <string name="left_nozzle">Left Nozzle</string>
     <string name="right_nozzle">Right Nozzle</string>

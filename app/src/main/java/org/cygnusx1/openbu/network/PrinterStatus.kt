@@ -32,6 +32,15 @@ data class AmsUnit(
     val nozzleId: Int? = null,
 )
 
+// AMS slots holding the same filament: when one runs out, the printer carries on with
+// another slot of the group ("AMS filament backup").
+data class FilamentBackupGroup(
+    // Extruder the group feeds (0 = right, 1 = left on dual-nozzle printers).
+    val nozzleId: Int,
+    // (AMS unit id, slot index) of each member.
+    val slots: List<Pair<Int, Int>>,
+)
+
 data class NozzleInfo(
     val id: Int = 0,
     val temper: Float? = null,
@@ -81,6 +90,9 @@ data class PrinterStatus(
     // Global index of the tray currently loaded into the toolhead, from ams.tray_now.
     // For AMS slots: amsUnitId * 4 + slotIndex. 254 = external spool, 255 = none loaded.
     val trayNow: String = "255",
+    // The printer's "AMS filament backup" setting; null until the printer reports it.
+    val filamentBackupEnabled: Boolean? = null,
+    val filamentBackupGroups: List<FilamentBackupGroup> = emptyList(),
     val spdLvl: Int = 2, // 2 = Normal = 100%
     val skippedObjects: List<Int> = emptyList(), // from s_obj
     val hmsErrors: List<HmsError> = emptyList(),

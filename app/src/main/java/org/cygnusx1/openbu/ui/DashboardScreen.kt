@@ -122,6 +122,7 @@ import org.cygnusx1.openbu.R
 import org.cygnusx1.openbu.data.FilamentProfile
 import org.cygnusx1.openbu.network.AmsTray
 import org.cygnusx1.openbu.network.AmsUnit
+import org.cygnusx1.openbu.network.FilamentBackupGroup
 import org.cygnusx1.openbu.data.HmsLookup
 import org.cygnusx1.openbu.data.HmsWikiResult
 import org.cygnusx1.openbu.network.PrinterStatus
@@ -963,6 +964,20 @@ fun DashboardScreen(
             Spacer(modifier = Modifier.height(VerticalCardPadding))
         }
 
+        val filamentBackupEnabled = printerStatus.filamentBackupEnabled
+        if (filamentBackupEnabled != null && printerStatus.amsUnits.isNotEmpty()) {
+            FilamentBackupCard(
+                enabled = filamentBackupEnabled,
+                groups = printerStatus.filamentBackupGroups.sortedByDescending { it.nozzleId },
+                amsUnits = printerStatus.amsUnits,
+                trayNow = printerStatus.trayNow,
+                nozzleLabel = { nozzleId ->
+                    if (!dualNozzle) null else if (nozzleId == 1) leftLabel else rightLabel
+                },
+            )
+            Spacer(modifier = Modifier.height(VerticalCardPadding))
+        }
+
         Spacer(modifier = Modifier.height(32.dp))
         } // scrollable Column
     }
@@ -1444,6 +1459,96 @@ private fun ExternalSpoolCard(
                                         overflow = TextOverflow.Visible,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FilamentBackupCard(
+    enabled: Boolean,
+    groups: List<FilamentBackupGroup>,
+    amsUnits: List<AmsUnit>,
+    trayNow: String,
+    nozzleLabel: (Int) -> String?,
+) {
+    val activeTrayNow = trayNow.toIntOrNull()
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+        ) {
+            Row(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = stringResource(R.string.filament_backup),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(if (enabled) R.string.filament_backup_on else R.string.filament_backup_off),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (enabled && groups.isEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = stringResource(R.string.filament_backup_no_groups),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (enabled) {
+                for (group in groups) {
+                    val trays = group.slots.map { (amsId, slot) ->
+                        amsUnits.firstOrNull { it.id.toIntOrNull() == amsId }
+                            ?.trays?.firstOrNull { it.id.toIntOrNull() == slot }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = listOfNotNull(
+                            nozzleLabel(group.nozzleId),
+                            trays.firstNotNullOfOrNull { tray -> tray?.trayType?.ifEmpty { null } },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        group.slots.forEachIndexed { i, (amsId, slot) ->
+                            val inUse = activeTrayNow == amsId * 4 + slot
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(trays[i]?.let { parseHexColor(it.trayColor) } ?: Color.Transparent)
+                                        .border(
+                                            width = if (inUse) 2.dp else 1.dp,
+                                            color = if (inUse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                                            shape = CircleShape,
+                                        ),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    // Slot names as on the printer: A1-D4, HT-A for an AMS HT.
+                                    text = if (amsId >= 128) "HT-${'A' + (amsId - 128)}" else "${'A' + amsId}${slot + 1}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (inUse) FontWeight.Bold else FontWeight.Normal,
+                                    color = if (inUse) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                )
                             }
                         }
                     }
