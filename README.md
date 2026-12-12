@@ -91,3 +91,42 @@ There are two product flavors: `direct` for sideloaded APKs and `play` for [Play
     height="80">](https://buymeacoffee.com/edgan)
 
 Any monetary donation would be appreciated. I am open to hardware donations.
+
+---
+
+# Fork changes (tchavei/openbu)
+
+Everything above this line is the original README of [cygnusx-1-org/openbu](https://github.com/cygnusx-1-org/openbu), unchanged. This section lists what this fork adds on top of upstream `master` (1.0.27), and is kept up to date as the fork changes.
+
+## Merged upstream pull requests
+
+These were open upstream and are merged here as-is:
+
+- [#58](https://github.com/cygnusx-1-org/openbu/pull/58) ETA follows the system 12h/24h setting.
+- [#62](https://github.com/cygnusx-1-org/openbu/pull/62) Camera stream reconnects after the app returns from the background.
+- [#63](https://github.com/cygnusx-1-org/openbu/pull/63) X2D and dual-nozzle support: one card per nozzle, both external spools.
+
+## Fixes
+
+- **Dashboard froze about 90 seconds after connecting (H2D).** The app declared a 60 s MQTT keep-alive but never sent a ping, so the printer closed the session and every value on screen went stale until the app was reopened. The app now pings every 30 s.
+- **A dropped session went unnoticed.** If the MQTT session drops while the dashboard is on screen, the app now makes one reconnect attempt after 3 s. If that fails it shows the connection screen with the error instead of stale data.
+- **Wrong nozzle temperature on dual-nozzle printers.** Upstream shows a single nozzle value, which on the H2D is the left nozzle even while the right one prints. With #63 each nozzle has its own card.
+- **Chamber light on H2-series printers.** Both LED strips are switched, not only the first one.
+- **Temperature presets** are limited to the maximum of the connected printer.
+- **External camera fullscreen with the VLC decoder** opened a blank screen.
+- **File manager** ignores taps while a transfer is running, which could corrupt the FTPS session.
+- **Needless reconnect on resume** when an idle printer's status had not changed for 30 s.
+- **Access code kept out of logcat.** Stream URLs and the FTP login are logged with the credentials masked.
+- A status line that was written to logcat every second is only written with debug logging on.
+
+## Changes
+
+- **Dual-nozzle cards.** Left and right nozzle sit side by side in their own row. The nozzle in use is outlined. Each card shows the temperature, the nozzle material with its flow type, and the diameter, for example `Tungsten Carbide (S)` / `0.4mm`. Flow letters: `S` standard, `H` high flow, `U` TPU high flow.
+- **Confirmation before Pause, Resume and Stop**, so a stray tap cannot change the running job.
+- `./gradlew assembleDirectDebug -Pemulator` also builds an x86_64 APK for emulators.
+
+## How this was checked
+
+- On a Bambu Lab H2D during a print: dual-nozzle temperatures, active nozzle highlight, keep-alive (session stable for 5 minutes, previously dropped at 90 s), automatic reconnect.
+- Against a mock printer in an emulator: nozzle material labels, card layout at 320 to 411 dp width, the three confirmations, both chamber light commands, credential masking in logcat.
+- Not yet checked on hardware: chamber light on a real H2-series printer, per-nozzle temperature setting, VLC fullscreen, file manager.
