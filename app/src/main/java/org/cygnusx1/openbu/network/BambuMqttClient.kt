@@ -87,6 +87,10 @@ class BambuMqttClient(
     // than ams.tray_now (which carries a stale value). Latched once we see extruder
     // info so partial updates that still echo ams.tray_now don't clobber the real value.
     private var usesExtruderSnow = false
+    // Wall-clock time of the last report, changed or not, so callers can tell a live session
+    // from a silently dead one.
+    @Volatile var lastReportAtMs = 0L
+        private set
     private val nextPacketId = AtomicInteger(2)
 
     fun connect(scope: CoroutineScope) {
@@ -181,6 +185,7 @@ class BambuMqttClient(
                             // Parse first so printerStatus (incl. the mock flag) reflects this
                             // report before reportReceived flips — consumers gate on both.
                             handlePublish(payload)
+                            lastReportAtMs = System.currentTimeMillis()
                             _reportReceived.value = true
                         }
                         4 -> if (debugLogging) Log.d(TAG, "PUBACK received") // PUBACK

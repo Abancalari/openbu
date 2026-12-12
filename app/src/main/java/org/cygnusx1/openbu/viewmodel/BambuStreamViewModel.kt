@@ -255,9 +255,8 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
     private var mjpegRetryCount = 0
     private var mjpegRetryJob: Job? = null
 
-    // Timestamp of the last MQTT status report. Used on resume to tell a live connection from one
-    // that's nominally "Connected" but whose socket silently died while the app was backgrounded.
-    @Volatile private var lastReportAtMs = 0L
+    // Maximum age of the last MQTT report before a nominally "Connected" session is treated on
+    // resume as a socket that silently died while the app was backgrounded.
     private val mqttStaleMs = 30_000L
 
     // Whether MQTT has actually connected at least once in the current session. Guards the
@@ -674,10 +673,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
                 mqtt.lightOn.collect { _isLightOn.value = it }
             }
             launch {
-                mqtt.printerStatus.collect {
-                    _printerStatus.value = it
-                    lastReportAtMs = System.currentTimeMillis()
-                }
+                mqtt.printerStatus.collect { _printerStatus.value = it }
             }
             launch {
                 mqtt.mqttDataMessages.collect { _mqttDataMessages.value = it }
@@ -1079,7 +1075,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
 
     fun retryIfNeeded() {
         Log.d("AutoReconnect", "retryIfNeeded: state=${_connectionState.value}, hasLastConnected=${_hasLastConnectedPrinter.value}, userDisconnected=$userDisconnected")
-        val reportAgeMs = System.currentTimeMillis() - lastReportAtMs
+        val reportAgeMs = System.currentTimeMillis() - (mqttClient?.lastReportAtMs ?: 0L)
         // Only auto-reconnect on resume if we're returning to an active session (the
         // dashboard). If the user is sitting on the connect screen — which is exactly when
         // hasLastConnectedPrinter is false — leave them there instead of jumping to the
