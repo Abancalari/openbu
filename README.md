@@ -24,6 +24,7 @@ These were open upstream and are merged here as-is:
 - **External camera fullscreen with the VLC decoder** opened a blank screen.
 - **File manager** ignores taps while a transfer is running, which could corrupt the FTPS session.
 - **Needless reconnect on resume** when an idle printer's status had not changed for 30 s.
+- **HMS wiki link led to a missing page.** For a code that is not in the app's wiki table, the app guessed a wiki address, and Bambu's wiki has no page at many of those. The guessed link is gone; every error has a web search link instead.
 - **Access code kept out of logcat.** Stream URLs and the FTP login are logged with the credentials masked.
 - A status line that was written to logcat every second is only written with debug logging on.
 
@@ -33,13 +34,15 @@ These were open upstream and are merged here as-is:
 - **Confirmation before Pause, Resume and Stop**, so a stray tap cannot change the running job.
 - **AMS and external spool cards follow the nozzle sides.** On dual-nozzle printers the card feeding the left nozzle is on the left and the one feeding the right nozzle is on the right. Before, an AMS was always drawn first, so an AMS on the right nozzle sat on the left.
 - **Filament Backup card.** Below the AMS cards, a card shows whether the printer's AMS filament backup setting is on and, when it is, which slots back each other up: one line per group with the nozzle side, the material and the slot names as on the printer (`A1`, `A2`, `A4`). The slot in use is highlighted. The card is read-only and appears on printers with an AMS.
+- **Screenshot button.** A camera button on the stream, on the dashboard and in fullscreen, saves the current frame at the stream's own resolution (not the size it has on screen) and opens the Android share sheet. Not available for an external camera played with the VLC decoder.
+- **HMS errors show what they mean.** The HMS dialog shows Bambu's description above each code, for example `Threaded rods need lubrication now.` / `0501-0400-0003-0002`. Both can be selected and copied, and "Search the web" looks the code up. The texts are bundled per printer type, in English, and refreshed with `scripts/hms-descriptions.py`; the app does not contact Bambu's servers.
 - `./gradlew assembleDirectDebug -Pemulator` also builds an x86_64 APK for emulators.
 
 ## How this was checked
 
-- On a Bambu Lab H2D during a print: dual-nozzle temperatures, nozzle material labels, active nozzle highlight, keep-alive (session stable for 5 minutes, previously dropped at 90 s), automatic reconnect, chamber light (both strips reported off and on again), the Pause and Stop confirmations (opened and cancelled), the left/right order of the AMS and external spool cards, the Filament Backup card (on, one group of three slots on the right nozzle, matching the loaded spools).
+- On a Bambu Lab H2D during a print: dual-nozzle temperatures, nozzle material labels, active nozzle highlight, keep-alive (session stable for 5 minutes, previously dropped at 90 s), automatic reconnect, chamber light (both strips reported off and on again), the Pause and Stop confirmations (opened and cancelled), the left/right order of the AMS and external spool cards, the Filament Backup card (on, one group of three slots on the right nozzle, matching the loaded spools), the screenshot button (1680x1080 picture from the dashboard card and from fullscreen, share sheet opened), the HMS dialog (descriptions for two maintenance reminders, text selection, web search).
 - Against a mock printer in an emulator: card layout at 320 to 411 dp width, confirming Pause and Resume, credential masking in logcat.
-- Not yet checked on hardware: confirming Pause, Resume or Stop, per-nozzle temperature setting, VLC fullscreen, file manager, the Filament Backup card with the setting off, with no matching spools, or on a single-nozzle printer.
+- Not yet checked on hardware: confirming Pause, Resume or Stop, per-nozzle temperature setting, VLC fullscreen, file manager, the Filament Backup card with the setting off, with no matching spools, or on a single-nozzle printer, the screenshot button on printers with the older frame-based camera (P1/A1) or with an external camera.
 
 ---
 
