@@ -4,7 +4,7 @@ Fork of cygnusx-1-org/openbu. Remote `upstream` is the original, `origin` is the
 
 ## README
 
-README.md starts with the "Fork changes" section, which lists everything this fork changes.
+README.md starts with the "Openbu-NG" section, which lists everything this fork changes.
 Update that section with every user-visible change, including the "How this was checked"
 list. The upstream README follows below the horizontal rule and its text stays untouched.
 
@@ -13,9 +13,23 @@ list. The upstream README follows below the horizontal rule and its text stays u
     ./gradlew assembleDirectDebug
 
 APKs land in `app/build/outputs/apk/direct/debug/` (`-dirty` in the name means uncommitted
-changes). Debug builds use the package `org.cygnusx1.openbu.debug`, so they install next to
-the upstream-signed app, and later builds from the same machine update in place and keep the
-saved printers. Add `-Pemulator` to also get an x86_64 APK.
+changes). The app is called Openbu-NG and has its own package id, `io.github.tchavei.openbung`
+(debug builds: `io.github.tchavei.openbung.debug`), so release and debug builds install next
+to each other and next to upstream's app. The code namespace stays `org.cygnusx1.openbu`.
+Later debug builds from the same machine update in place and keep the saved printers. Add
+`-Pemulator` to also get an x86_64 APK.
+
+## Releases
+
+Bump `versionName` and `versionCode` in `app/build.gradle.kts`, commit, then push a tag equal
+to `versionName` (for example `1.0.28`). `.github/workflows/release.yml` builds the release
+APKs, signs them and publishes a GitHub release with both attached.
+
+- The signing key is in `~/.config/openbu/signing/`, with a backup in
+  `~/Documents/openbu-ng-signing/`. The workflow reads it from the repo secrets
+  `KEYSTORE_B64`, `KEYSTORE_PASSWORD` and `KEY_ALIAS`. Never commit or print any of it.
+- `./gradlew assembleDirectRelease` builds the same signed APKs locally through the
+  git-ignored `keystore.properties`.
 
 There are no unit tests. Verify changes one of the two ways below.
 
@@ -34,7 +48,7 @@ Steps:
     $ANDROID_HOME/emulator/emulator -avd openbu-test -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect &
     ./gradlew assembleDirectDebug -Pemulator
     adb -s emulator-5554 install -g app/build/outputs/apk/direct/debug/*x86_64.apk
-    adb -s emulator-5554 shell am start -n org.cygnusx1.openbu.debug/org.cygnusx1.openbu.MainActivity
+    adb -s emulator-5554 shell am start -n io.github.tchavei.openbung.debug/org.cygnusx1.openbu.MainActivity
 
 In the app: Manual entry, IP `10.0.2.2`, any 8-character access code, serial `094000000000001`.
 
@@ -48,7 +62,7 @@ In the app: Manual entry, IP `10.0.2.2`, any 8-character access code, serial `09
 ## Testing on a real printer through a phone
 
     adb install -r app/build/outputs/apk/direct/debug/*arm64-v8a.apk
-    adb shell am start -n org.cygnusx1.openbu.debug/org.cygnusx1.openbu.MainActivity
+    adb shell am start -n io.github.tchavei.openbung.debug/org.cygnusx1.openbu.MainActivity
 
 - Connection details of the test printer are in `~/.config/openbu/*.json`. They are not part
   of the repo: never commit them or print them.

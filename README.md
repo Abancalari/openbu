@@ -1,6 +1,10 @@
-# Fork changes (tchavei/openbu)
+# Openbu-NG
 
-This is a fork of [cygnusx-1-org/openbu](https://github.com/cygnusx-1-org/openbu). This section lists what the fork adds on top of upstream `master` (1.0.27), and is kept up to date as the fork changes. The original README follows unchanged below the line; it describes upstream and does not cover any of this.
+Openbu-NG ("next generation") is a fork of [cygnusx-1-org/openbu](https://github.com/cygnusx-1-org/openbu). This section lists what the fork adds on top of upstream `master` (1.0.27), and is kept up to date as the fork changes. The original README follows unchanged below the line; it describes upstream and does not cover any of this.
+
+## Install
+
+Download the APK from [Releases](https://github.com/tchavei/openbu/releases): `arm64-v8a` for most phones, `armeabi-v7a` for old 32-bit ones. Openbu-NG has its own package id (`io.github.tchavei.openbung`), so it installs next to upstream's Openbu and does not replace it. The two apps do not share data: add your printer again in Openbu-NG.
 
 ## Merged upstream pull requests
 
