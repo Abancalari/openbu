@@ -891,6 +891,11 @@ fun DashboardScreen(
                         else -> stringResource(R.string.external_spool)
                     },
                     isActive = printerStatus.trayNow == "254" && printerStatus.activeExtSpoolId == spool.id,
+                    nozzle = when (spool.id) {
+                        "254" -> 1
+                        "255" -> 0
+                        else -> null
+                    },
                     target = FilamentEditTarget(
                         amsId = 255,
                         trayId = 254,
@@ -938,19 +943,22 @@ fun DashboardScreen(
         // Half-width items: AMS-HT units + External Spool(s), paired into rows. A single
         // external spool pairs with an odd last AMS-HT (or goes full-width); two external
         // spools always share their own row; none (AMS on both nozzles) adds nothing.
-        val amsHalfCards = halfWidthAms.map { halfAmsCard(it) }
-        val extHalfCards = extSpoolItems.map { extCard(it) }
+        val amsHalfCards = halfWidthAms.map { it.nozzleId to halfAmsCard(it) }
+        val extHalfCards = extSpoolItems.map { it.nozzle to extCard(it) }
         val halfRows = if (extHalfCards.size == 1) {
             (amsHalfCards + extHalfCards).chunked(2)
         } else {
             amsHalfCards.chunked(2) + extHalfCards.chunked(2)
+        }.map { row ->
+            // Whatever feeds the left nozzle (id 1) sits on the left, like the nozzle cards.
+            if (dualNozzle) row.sortedBy { (nozzle, _) -> if (nozzle == 1) 0 else 1 } else row
         }
         for (rowCards in halfRows) {
             Row(
                 modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(HorizontalCardPadding),
             ) {
-                rowCards.forEach { card -> card(Modifier.weight(1f).fillMaxHeight()) }
+                rowCards.forEach { (_, card) -> card(Modifier.weight(1f).fillMaxHeight()) }
             }
             Spacer(modifier = Modifier.height(VerticalCardPadding))
         }
@@ -2022,6 +2030,8 @@ private class ExtSpoolItem(
     val title: String,
     val isActive: Boolean,
     val target: FilamentEditTarget,
+    // Extruder this holder feeds (0 = right, 1 = left) on dual-nozzle printers.
+    val nozzle: Int? = null,
 )
 
 private fun parseHexColor(hex: String): Color {
