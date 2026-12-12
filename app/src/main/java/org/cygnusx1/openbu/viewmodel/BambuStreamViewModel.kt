@@ -631,6 +631,15 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
                         // proves the access code; the serial isn't validated until a report
                         // arrives on device/<serial>/report.
                     }
+                    // Dropped mid-session with the dashboard on screen: nothing else notices
+                    // (retryIfNeeded only runs on resume), so the status would silently freeze.
+                    if (!it && mqttEverConnected && !userDisconnected && !wasBackgrounded) {
+                        reconnectJob?.cancel()
+                        reconnectJob = viewModelScope.launch {
+                            delay(3000)
+                            if (!wasBackgrounded) retryIfNeeded()
+                        }
+                    }
                 }
             }
             launch {
