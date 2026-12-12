@@ -55,6 +55,7 @@
     <string name="relay_username">Relay username</string>
     <string name="relay_password">Relay password</string>
     <string name="hex_color">Hex color</string>
+    <string name="color_transparent">Transparent</string>
     <string name="color">Color</string>
     <string name="type">Type</string>
     <string name="filament">Filament</string>

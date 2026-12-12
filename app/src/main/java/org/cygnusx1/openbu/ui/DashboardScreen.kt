@@ -100,6 +100,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -107,6 +109,8 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -1751,9 +1755,13 @@ private fun FilamentEditDialog(
             } else Color.Gray.toArgb()
         )
     }
+    // Clear spools report alpha 00. Empty slots report 00000000 too, so only a loaded slot counts.
+    var transparent by remember {
+        mutableStateOf(currentType.isNotEmpty() && currentColor.length >= 8 && currentColor.substring(6, 8) == "00")
+    }
     var hexInput by remember {
         mutableStateOf(
-            if (currentColor.length >= 6) "#${currentColor.take(6)}" else ""
+            if (currentColor.length >= 6 && !transparent) "#${currentColor.take(6)}" else ""
         )
     }
 
@@ -1853,7 +1861,7 @@ private fun FilamentEditDialog(
                 ) {
                     FilamentPresetColors.forEach { (_, color) ->
                         val argb = color.toArgb()
-                        val isSelected = selectedColorArgb == argb
+                        val isSelected = !transparent && selectedColorArgb == argb
                         Box(
                             modifier = Modifier
                                 .size(32.dp)
@@ -1866,11 +1874,44 @@ private fun FilamentEditDialog(
                                     shape = CircleShape,
                                 )
                                 .clickable {
+                                    transparent = false
                                     selectedColorArgb = argb
                                     hexInput = String.format("#%06X", 0xFFFFFF and argb)
                                 },
                         )
                     }
+                    val transparentLabel = stringResource(R.string.color_transparent)
+                    Box(
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .drawBehind {
+                                val cell = size.minDimension / 4f
+                                drawRect(Color.White)
+                                for (row in 0 until 4) {
+                                    for (col in 0 until 4) {
+                                        if ((row + col) % 2 == 1) {
+                                            drawRect(
+                                                color = Color(0xFFBDBDBD),
+                                                topLeft = Offset(col * cell, row * cell),
+                                                size = Size(cell, cell),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            .border(
+                                width = if (transparent) 3.dp else 1.dp,
+                                color = if (transparent) MaterialTheme.colorScheme.primary
+                                else MaterialTheme.colorScheme.outline,
+                                shape = CircleShape,
+                            )
+                            .semantics { contentDescription = transparentLabel }
+                            .clickable {
+                                transparent = true
+                                hexInput = ""
+                            },
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -1883,6 +1924,7 @@ private fun FilamentEditDialog(
                         if (hex.length == 6) {
                             try {
                                 selectedColorArgb = (0xFF000000 or hex.toLong(16)).toInt()
+                                transparent = false
                             } catch (_: NumberFormatException) {}
                         }
                     },
@@ -1900,7 +1942,7 @@ private fun FilamentEditDialog(
                         val r = (selectedColorArgb shr 16) and 0xFF
                         val g = (selectedColorArgb shr 8) and 0xFF
                         val b = selectedColorArgb and 0xFF
-                        val colorHex = String.format("%02X%02X%02XFF", r, g, b)
+                        val colorHex = if (transparent) "00000000" else String.format("%02X%02X%02XFF", r, g, b)
                         onConfirm(profile, colorHex)
                     }
                 },
