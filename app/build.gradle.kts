@@ -110,6 +110,8 @@ android {
             isEnable = true
             reset()
             include("arm64-v8a", "armeabi-v7a")
+            // x86_64 only on request, for running in an emulator: -Pemulator
+            if (project.hasProperty("emulator")) include("x86_64")
             isUniversalApk = false
         }
     }
