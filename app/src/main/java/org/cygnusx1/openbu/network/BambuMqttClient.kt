@@ -718,12 +718,13 @@ class BambuMqttClient(
             heatbreakFan = if (print.has("heatbreak_fan_speed")) fanSpeedToInt(print.optString("heatbreak_fan_speed", "")) else current.heatbreakFanSpeed
         }
 
-        // Log all keys containing "spd" or "speed" to find the correct field name
-        val speedKeys = print.keys().asSequence().filter {
-            it.contains("spd", ignoreCase = true) || it.contains("speed", ignoreCase = true)
-        }.toList()
-        if (speedKeys.isNotEmpty()) {
-            Log.d(TAG, "Speed-related keys in print: $speedKeys -> ${speedKeys.map { print.opt(it) }}")
+        if (debugLogging) {
+            val speedKeys = print.keys().asSequence().filter {
+                it.contains("spd", ignoreCase = true) || it.contains("speed", ignoreCase = true)
+            }.toList()
+            if (speedKeys.isNotEmpty()) {
+                Log.d(TAG, "Speed-related keys in print: $speedKeys -> ${speedKeys.map { print.opt(it) }}")
+            }
         }
         val spdLvl = when {
             print.has("spd_lvl") -> print.optInt("spd_lvl")
