@@ -10,6 +10,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.cygnusx1.openbu.data.FilamentProfile
 import org.cygnusx1.openbu.data.ProxyConfig
+import org.cygnusx1.openbu.data.UpdateCheck
 import org.cygnusx1.openbu.data.printerSeriesFromSerial
 import org.cygnusx1.openbu.network.BambuCameraClient
 import org.cygnusx1.openbu.network.BambuFtpsClient
@@ -64,6 +65,10 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
 
     private val _printerStatus = MutableStateFlow(PrinterStatus())
     val printerStatus: StateFlow<PrinterStatus> = _printerStatus.asStateFlow()
+
+    // A newer release found at start-up, until the prompt is answered.
+    private val _availableUpdate = MutableStateFlow<String?>(null)
+    val availableUpdate: StateFlow<String?> = _availableUpdate.asStateFlow()
 
     private val _showMainStream = MutableStateFlow(true)
     val showMainStream: StateFlow<Boolean> = _showMainStream.asStateFlow()
@@ -360,6 +365,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         }
 
         loadSavedPrinters()
+        checkForUpdate()
 
         // Auto-reconnect to last-connected printer
         val lastSerial = prefs.getString("last_connected_serial", "") ?: ""
@@ -374,6 +380,29 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
             loadPerPrinterSettings(lastSerial)
             connect(lastIp, lastAccessCode, lastSerial)
         }
+    }
+
+    private fun checkForUpdate() {
+        val app = getApplication<Application>()
+        val installed = app.packageManager.getPackageInfo(app.packageName, 0).versionName ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            // Starting without internet is normal (printer-only Wi-Fi): then there is no prompt.
+            val latest = try {
+                UpdateCheck.fetchLatestReleaseTag()
+            } catch (e: IOException) {
+                return@launch
+            } catch (e: org.json.JSONException) {
+                return@launch
+            }
+            if (UpdateCheck.isNewer(latest, installed) && latest != prefs.getString("update_skipped_version", null)) {
+                _availableUpdate.value = latest
+            }
+        }
+    }
+
+    fun dismissUpdate(skipVersion: Boolean) {
+        if (skipVersion) prefs.edit().putString("update_skipped_version", _availableUpdate.value).apply()
+        _availableUpdate.value = null
     }
 
     fun setShowMainStream(enabled: Boolean) {

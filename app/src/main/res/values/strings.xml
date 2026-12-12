@@ -218,6 +218,16 @@
     <string name="chamber_fan_speed">Chamber Fan Speed</string>
 
     <!-- Settings menu -->
+    <string name="updates">Updates</string>
+    <string name="update_not_checked">Version %1$s installed. Tap to check for a newer release.</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">Up to date. Installed: %1$s, latest release: %2$s.</string>
+    <string name="update_available">Version %1$s is available (installed: %2$s). Tap to open the download page.</string>
+    <string name="update_dialog_title">Update available</string>
+    <string name="update_dialog_message">Openbu-NG %1$s is available. Installed: %2$s.</string>
+    <string name="update_dialog_download">Download</string>
+    <string name="update_dialog_skip">Skip this version</string>
+    <string name="update_failed">Could not reach GitHub to check. Tap to try again.</string>
     <string name="general_settings_desc">Connection, display, and app preferences</string>
     <string name="remote_relay_desc">SOCKS5 relay configuration</string>
     <string name="debug_settings_desc">Logging, MQTT data, and logcat viewer</string>

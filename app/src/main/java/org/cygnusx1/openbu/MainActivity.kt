@@ -47,6 +47,7 @@ import org.cygnusx1.openbu.ui.ConnectionScreen
 import org.cygnusx1.openbu.ui.DashboardScreen
 import org.cygnusx1.openbu.ui.FileManagerScreen
 import org.cygnusx1.openbu.ui.TimelapseScreen
+import org.cygnusx1.openbu.ui.UpdateAvailableDialog
 import org.cygnusx1.openbu.ui.PrinterSettingsScreen
 import org.cygnusx1.openbu.ui.RtspStreamScreen
 import org.cygnusx1.openbu.ui.SettingsScreen
@@ -115,6 +116,14 @@ class MainActivity : ComponentActivity() {
                 overrideDeviceTheme = forceDarkMode,
                 customBackgroundColor = if (isConnected) customBgColor else null,
             ) {
+                val availableUpdate by viewModel.availableUpdate.collectAsState()
+                availableUpdate?.let { latest ->
+                    UpdateAvailableDialog(
+                        latest = latest,
+                        onSkipVersion = { viewModel.dismissUpdate(skipVersion = true) },
+                        onDismiss = { viewModel.dismissUpdate(skipVersion = false) },
+                    )
+                }
                 val frame by viewModel.frame.collectAsState()
                 val fps by viewModel.fps.collectAsState()
                 val errorMessage by viewModel.errorMessage.collectAsState()
