@@ -330,6 +330,7 @@ class MainActivity : ComponentActivity() {
                 val timelapseDownloadProgress by viewModel.timelapseDownloadProgress.collectAsState()
                 val timelapseDownloadName by viewModel.timelapseDownloadName.collectAsState()
                 val timelapsePlaybackFile by viewModel.timelapsePlaybackFile.collectAsState()
+                val timelapseShareFile by viewModel.timelapseShareFile.collectAsState()
 
                 val skipObjectsList by viewModel.skipObjectsList.collectAsState()
                 val skipObjectsLoading by viewModel.skipObjectsLoading.collectAsState()
@@ -393,6 +394,10 @@ class MainActivity : ComponentActivity() {
                                 timelapseScope.launch { timelapseListState.scrollToItem(0) }
                             },
                             onPlayVideo = { viewModel.playVideo(it) },
+                            shareFile = timelapseShareFile,
+                            onShareVideo = { viewModel.playVideo(it, share = true) },
+                            onShareHandled = { viewModel.clearTimelapseShareFile() },
+                            onDeleteVideo = { viewModel.deleteTimelapse(it) },
                             onCancelDownload = { viewModel.cancelTimelapseDownload() },
                             onClearError = { viewModel.clearTimelapseError() },
                             onBack = {

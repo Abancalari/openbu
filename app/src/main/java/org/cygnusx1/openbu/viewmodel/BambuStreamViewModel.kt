@@ -200,6 +200,10 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
     private val _timelapsePlaybackFile = MutableStateFlow<File?>(null)
     val timelapsePlaybackFile: StateFlow<File?> = _timelapsePlaybackFile.asStateFlow()
 
+    // A downloaded recording waiting to be handed to the share sheet.
+    private val _timelapseShareFile = MutableStateFlow<File?>(null)
+    val timelapseShareFile: StateFlow<File?> = _timelapseShareFile.asStateFlow()
+
     private val _mqttDataMessages = MutableStateFlow<List<String>>(emptyList())
     val mqttDataMessages: StateFlow<List<String>> = _mqttDataMessages.asStateFlow()
 
@@ -1603,7 +1607,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun playVideo(entry: FtpFileEntry) {
+    fun playVideo(entry: FtpFileEntry, share: Boolean = false) {
         // Cancel thumbnail loading first — we need the printer's FTPS capacity
         timelapseThumbnailJob?.cancel()
         timelapseThumbnailJob = null
@@ -1620,7 +1624,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
             Log.d("PlayVideo", "Using cached file: ${cachedFile.name} (${cachedFile.length()} bytes)")
             _timelapseDownloadProgress.value = null
             _timelapseDownloadName.value = null
-            _timelapsePlaybackFile.value = cachedFile
+            (if (share) _timelapseShareFile else _timelapsePlaybackFile).value = cachedFile
             return
         }
 
@@ -1647,7 +1651,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
                     Log.d("PlayVideo", "Download complete (${cachedFile.length()} bytes)")
                     _timelapseDownloadProgress.value = null
                     _timelapseDownloadName.value = null
-                    _timelapsePlaybackFile.value = cachedFile
+                    (if (share) _timelapseShareFile else _timelapsePlaybackFile).value = cachedFile
                 }
             } catch (e: CancellationException) {
                 // Cancelled by user
@@ -1686,6 +1690,35 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         _timelapseError.value = null
     }
 
+    fun clearTimelapseShareFile() {
+        _timelapseShareFile.value = null
+    }
+
+    fun deleteTimelapse(entry: FtpFileEntry) {
+        val client = timelapseFtpClient ?: return
+        val app = getApplication<Application>()
+        val baseName = entry.name.substringBeforeLast(".")
+        viewModelScope.launch {
+            try {
+                client.deleteFile("/timelapse/${entry.name}")
+                _timelapseFileList.value = _timelapseFileList.value - entry
+                _timelapseThumbnails.value = _timelapseThumbnails.value - entry.name
+                File(app.cacheDir, "timelapse_${entry.name}").delete()
+                File(app.cacheDir, "thumb_${baseName}.jpg").delete()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _timelapseError.value = "Delete failed: ${e.message}"
+                return@launch
+            }
+            // The printer keeps a thumbnail next to most videos, but not all of them.
+            try {
+                client.deleteFile("/timelapse/thumbnail/${baseName}.jpg")
+            } catch (_: IOException) {
+            }
+        }
+    }
+
     fun closeTimelapse() {
         timelapseDownloadJob?.cancel()
         timelapseDownloadJob = null
@@ -1700,6 +1733,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         _timelapseDownloadProgress.value = null
         _timelapseDownloadName.value = null
         _timelapsePlaybackFile.value = null
+        _timelapseShareFile.value = null
         viewModelScope.launch(Dispatchers.IO) {
             ftp?.close()
         }

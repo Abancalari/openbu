@@ -1,8 +1,6 @@
 package org.cygnusx1.openbu.ui
 
-import android.content.ClipData
 import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
@@ -18,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.FileProvider
 import androidx.media3.ui.PlayerView
 import org.cygnusx1.openbu.R
 import java.io.File
@@ -46,15 +43,7 @@ fun shareScreenshot(context: Context, bitmap: Bitmap) {
     dir.listFiles()?.forEach { it.delete() }
     val file = File(dir, "openbu-${SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())}.jpg")
     file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "image/jpeg"
-        putExtra(Intent.EXTRA_STREAM, uri)
-        // The share sheet reads the preview image from clipData.
-        clipData = ClipData.newRawUri(null, uri)
-        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    }
-    context.startActivity(Intent.createChooser(send, null))
+    openShareSheet(context, file)
 }
 
 // Copies the decoder's own output buffer, so the picture has the stream's resolution

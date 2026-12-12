@@ -17,13 +17,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -35,6 +39,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,11 +56,13 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.cygnusx1.openbu.R
 import org.cygnusx1.openbu.network.FtpFileEntry
+import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +77,10 @@ fun TimelapseScreen(
     newestFirst: Boolean,
     onToggleSortOrder: () -> Unit,
     onPlayVideo: (FtpFileEntry) -> Unit,
+    shareFile: File?,
+    onShareVideo: (FtpFileEntry) -> Unit,
+    onShareHandled: () -> Unit,
+    onDeleteVideo: (FtpFileEntry) -> Unit,
     onCancelDownload: () -> Unit,
     onClearError: () -> Unit,
     onBack: () -> Unit,
@@ -87,6 +98,36 @@ fun TimelapseScreen(
             snackbarHostState.showSnackbar(error)
             onClearError()
         }
+    }
+
+    val context = LocalContext.current
+    LaunchedEffect(shareFile) {
+        if (shareFile != null) {
+            openShareSheet(context, shareFile)
+            onShareHandled()
+        }
+    }
+
+    var videoToDelete by remember { mutableStateOf<FtpFileEntry?>(null) }
+    videoToDelete?.let { entry ->
+        AlertDialog(
+            onDismissRequest = { videoToDelete = null },
+            title = { Text(stringResource(R.string.delete_file)) },
+            text = { Text(stringResource(R.string.delete_file_confirm, entry.name)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeleteVideo(entry)
+                    videoToDelete = null
+                }) {
+                    Text(stringResource(R.string.confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { videoToDelete = null }) {
+                    Text(stringResource(R.string.cancel))
+                }
+            },
+        )
     }
 
     Scaffold(
@@ -190,6 +231,8 @@ fun TimelapseScreen(
                                 entry = entry,
                                 thumbnail = thumbnails[entry.name],
                                 onClick = { onPlayVideo(entry) },
+                                onShare = { onShareVideo(entry) },
+                                onDelete = { videoToDelete = entry },
                                 enabled = downloadProgress == null,
                             )
                         }
@@ -205,6 +248,8 @@ private fun VideoThumbnailCard(
     entry: FtpFileEntry,
     thumbnail: Bitmap?,
     onClick: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
     enabled: Boolean,
 ) {
     Card(
@@ -260,6 +305,34 @@ private fun VideoThumbnailCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = Color.White.copy(alpha = 0.7f),
                 )
+            }
+
+            Row(
+                modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                IconButton(
+                    onClick = onDelete,
+                    enabled = enabled,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Delete,
+                        contentDescription = stringResource(R.string.cd_delete_video),
+                        tint = Color.White,
+                    )
+                }
+                IconButton(
+                    onClick = onShare,
+                    enabled = enabled,
+                    modifier = Modifier.background(Color.Black.copy(alpha = 0.5f), CircleShape),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Share,
+                        contentDescription = stringResource(R.string.cd_share_video),
+                        tint = Color.White,
+                    )
+                }
             }
         }
     }
