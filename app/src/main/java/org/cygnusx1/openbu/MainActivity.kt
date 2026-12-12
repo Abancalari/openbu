@@ -566,7 +566,8 @@ class MainActivity : ComponentActivity() {
                         }
                         RtspStreamScreen(player = internalRtspPlayer, isRelayed = currentProxyConfig != null)
                     }
-                    connectionState == ConnectionState.Connected && showRtspFullscreen && effectiveRtspUrl.isNotBlank() -> {
+                    // VLC fullscreen is drawn as an overlay inside the dashboard branch below.
+                    connectionState == ConnectionState.Connected && showRtspFullscreen && effectiveRtspUrl.isNotBlank() && !useVlcForRtsp -> {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR
                         BackHandler {
