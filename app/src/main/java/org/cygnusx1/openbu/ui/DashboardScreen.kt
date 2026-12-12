@@ -80,6 +80,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -1759,6 +1760,13 @@ private fun FilamentEditDialog(
     var transparent by remember {
         mutableStateOf(currentType.isNotEmpty() && currentColor.length >= 8 && currentColor.substring(6, 8) == "00")
     }
+    // Bambu's translucent filaments report alpha 80; any alpha between 00 and FF counts.
+    var translucent by remember {
+        mutableStateOf(
+            currentType.isNotEmpty() && currentColor.length >= 8 &&
+                currentColor.substring(6, 8).uppercase() !in setOf("00", "FF")
+        )
+    }
     var hexInput by remember {
         mutableStateOf(
             if (currentColor.length >= 6 && !transparent) "#${currentColor.take(6)}" else ""
@@ -1933,6 +1941,20 @@ private fun FilamentEditDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !transparent) { translucent = !translucent },
+                ) {
+                    Checkbox(
+                        checked = translucent && !transparent,
+                        onCheckedChange = { translucent = it },
+                        enabled = !transparent,
+                    )
+                    Text(stringResource(R.string.color_translucent))
+                }
             }
         },
         confirmButton = {
@@ -1942,7 +1964,11 @@ private fun FilamentEditDialog(
                         val r = (selectedColorArgb shr 16) and 0xFF
                         val g = (selectedColorArgb shr 8) and 0xFF
                         val b = selectedColorArgb and 0xFF
-                        val colorHex = if (transparent) "00000000" else String.format("%02X%02X%02XFF", r, g, b)
+                        val colorHex = when {
+                            transparent -> "00000000"
+                            translucent -> String.format("%02X%02X%02X80", r, g, b)
+                            else -> String.format("%02X%02X%02XFF", r, g, b)
+                        }
                         onConfirm(profile, colorHex)
                     }
                 },
