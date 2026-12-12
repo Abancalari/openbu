@@ -87,6 +87,8 @@ class BambuMqttClient(
     // than ams.tray_now (which carries a stale value). Latched once we see extruder
     // info so partial updates that still echo ams.tray_now don't clobber the real value.
     private var usesExtruderSnow = false
+    // H2-series printers light the chamber with two LED strips, reported as separate nodes.
+    @Volatile private var hasChamberLight2 = false
     // Wall-clock time of the last report, changed or not, so callers can tell a live session
     // from a silently dead one.
     @Volatile var lastReportAtMs = 0L
@@ -97,6 +99,7 @@ class BambuMqttClient(
         // Reset per-connection detection state so a reused instance reconnecting to a
         // different printer family doesn't inherit the previous printer's latch.
         usesExtruderSnow = false
+        hasChamberLight2 = false
         scope.launch(Dispatchers.IO) {
             var pingJob: Job? = null
             try {
@@ -272,25 +275,29 @@ class BambuMqttClient(
         pendingLightDeadlineMs = System.currentTimeMillis() + pendingLightTimeoutMs
         val out = socketOutput ?: return
         val ts = System.currentTimeMillis().toString()
-        val json = JSONObject().apply {
-            put("system", JSONObject().apply {
-                put("sequence_id", ts)
-                put("command", "ledctrl")
-                put("led_node", "chamber_light")
-                put("led_mode", if (on) "on" else "off")
-                put("led_on_time", 500)
-                put("led_off_time", 500)
-                put("loop_times", 0)
-                put("interval_time", 0)
-            })
-        }
+        // Both strips are switched together, as BambuStudio does.
+        val nodes = if (hasChamberLight2) listOf("chamber_light", "chamber_light2") else listOf("chamber_light")
         try {
             val topic = "device/$serialNumber/request"
-            if (debugLogging) Log.d(TAG, "Publishing light ${if (on) "on" else "off"} to $topic")
-            val packet = buildPublishPacket(topic, json.toString())
-            synchronized(out) {
-                out.write(packet)
-                out.flush()
+            for (node in nodes) {
+                val json = JSONObject().apply {
+                    put("system", JSONObject().apply {
+                        put("sequence_id", ts)
+                        put("command", "ledctrl")
+                        put("led_node", node)
+                        put("led_mode", if (on) "on" else "off")
+                        put("led_on_time", 500)
+                        put("led_off_time", 500)
+                        put("loop_times", 0)
+                        put("interval_time", 0)
+                    })
+                }
+                if (debugLogging) Log.d(TAG, "Publishing $node ${if (on) "on" else "off"} to $topic")
+                val packet = buildPublishPacket(topic, json.toString())
+                synchronized(out) {
+                    out.write(packet)
+                    out.flush()
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to publish light toggle", e)
@@ -624,6 +631,9 @@ class BambuMqttClient(
         parsePrinterStatus(print)
 
         val lights = print.optJSONArray("lights_report") ?: return
+        if ((0 until lights.length()).any { lights.getJSONObject(it).optString("node") == "chamber_light2" }) {
+            hasChamberLight2 = true
+        }
         for (i in 0 until lights.length()) {
             val light = lights.getJSONObject(i)
             if (light.optString("node") == "chamber_light") {
