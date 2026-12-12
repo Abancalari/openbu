@@ -11,6 +11,7 @@ import org.cygnusx1.openbu.data.PrinterSeries
 import org.cygnusx1.openbu.data.printerSeriesFromSerial
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -730,6 +731,7 @@ fun DashboardScreen(
         // Nozzle, Bed, Chamber & Fan speeds. Collected into a list and laid out in
         // rows of up to three so the cards stay readable on low-res displays
         // instead of crowding a single six-wide row.
+        val nozzleCards = mutableListOf<StatusCardSpec>()
         val statusCards = mutableListOf<StatusCardSpec>()
         if (printerStatus.nozzles.size >= 2) {
             // Dual-nozzle printers (X2D/H2D): one card per nozzle, Left (id 1) before Right (id 0)
@@ -744,16 +746,16 @@ fun DashboardScreen(
                 } else {
                     stringResource(R.string.temp_unknown)
                 }
-                val spec = listOfNotNull(
-                    nz.type.takeIf { it.isNotBlank() },
+                val details = listOfNotNull(
                     nz.diameter.takeIf { it > 0f }?.let { stringResource(R.string.nozzle_diameter_mm, it) },
                     nz.wear.takeIf { it > 0 }?.let { stringResource(R.string.nozzle_wear, it) },
                 ).joinToString(" ")
-                statusCards += StatusCardSpec(
-                    title = if (nz.active) stringResource(R.string.nozzle_active, title) else title,
+                nozzleCards += StatusCardSpec(
+                    title = title,
                     iconRes = R.drawable.ic_nozzle,
-                    value = if (spec.isNotEmpty()) "$temps\n$spec" else temps,
+                    value = listOf(temps, nozzleTypeLabel(nz.type), details).filter { it.isNotEmpty() }.joinToString("\n"),
                     onClick = { nozzleDialogTool = nz.id },
+                    active = nz.active,
                 )
             }
         } else {
@@ -797,9 +799,26 @@ fun DashboardScreen(
                 onClick = { showChamberFanDialog = true },
             )
         }
+        // The two nozzle cards get a row of their own, left nozzle on the left, wide enough
+        // for the nozzle material line.
+        if (nozzleCards.isNotEmpty()) {
+            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                nozzleCards.forEach { card ->
+                    IconStatusCard(
+                        title = card.title,
+                        iconRes = card.iconRes,
+                        value = card.value,
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                        onClick = card.onClick,
+                        active = card.active,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(8.dp))
+        }
         // Only split into rows of three once there are six cards; five or fewer
         // stay on a single row.
-        val cardsPerRow = if (statusCards.size > 5) 3 else statusCards.size
+        val cardsPerRow = if (nozzleCards.size + statusCards.size > 5) 3 else statusCards.size
         statusCards.chunked(cardsPerRow).forEachIndexed { rowIndex, rowCards ->
             if (rowIndex > 0) Spacer(modifier = Modifier.height(8.dp))
             Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1121,11 +1140,29 @@ private fun PrintStatusCard(
     }
 }
 
+// Nozzle type codes are "H" + flow letter + material id, e.g. "HS05" = standard-flow
+// tungsten carbide (table from BambuStudio's DevNozzleSystem). Unknown codes are shown as-is.
+@Composable
+private fun nozzleTypeLabel(type: String): String {
+    val material = if (type.length >= 4 && type[0] == 'H') {
+        when (type.substring(2, 4)) {
+            "00" -> R.string.nozzle_material_stainless_steel
+            "01" -> R.string.nozzle_material_hardened_steel
+            "05" -> R.string.nozzle_material_tungsten_carbide
+            else -> null
+        }
+    } else null
+    return if (material != null) {
+        stringResource(R.string.nozzle_material_flow, stringResource(material), type[1].toString())
+    } else type
+}
+
 private class StatusCardSpec(
     val title: String,
     val iconRes: Int,
     val value: String,
     val onClick: (() -> Unit)? = null,
+    val active: Boolean = false,
 )
 
 @Composable
@@ -1135,12 +1172,15 @@ private fun IconStatusCard(
     value: String,
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
+    active: Boolean = false,
 ) {
+    val accent = MaterialTheme.colorScheme.primary
     Card(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
         shape = RoundedCornerShape(12.dp),
+        border = if (active) BorderStroke(2.dp, accent) else null,
     ) {
         Column(
             modifier = Modifier
@@ -1151,14 +1191,15 @@ private fun IconStatusCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (active) FontWeight.Bold else null,
+                color = if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Icon(
                 painter = painterResource(id = iconRes),
                 contentDescription = title,
                 modifier = Modifier.size(28.dp),
-                tint = MaterialTheme.colorScheme.onSurface,
+                tint = if (active) accent else MaterialTheme.colorScheme.onSurface,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(

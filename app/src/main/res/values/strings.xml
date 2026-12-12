@@ -87,8 +87,11 @@
     <string name="ams_temp_humidity">%1$s  %2$s°C / Humidity %3$s%%</string>
     <string name="grams_value">%1$dg</string>
     <string name="temp_celsius">%1$d °C</string>
-    <string name="nozzle_active">%1$s ●</string>
     <string name="nozzle_diameter_mm">%1$.1fmm</string>
+    <string name="nozzle_material_stainless_steel">Stainless Steel</string>
+    <string name="nozzle_material_hardened_steel">Hardened Steel</string>
+    <string name="nozzle_material_tungsten_carbide">Tungsten Carbide</string>
+    <string name="nozzle_material_flow">%1$s (%2$s)</string>
     <string name="nozzle_wear">Wear %1$d</string>
     <string name="object_label">%1$d: %2$s</string>
     <string name="density_dpi_value">%1$d dpi</string>
