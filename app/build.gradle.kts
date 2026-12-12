@@ -25,7 +25,9 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "org.cygnusx1.openbu"
+        // Own id so the fork installs next to upstream's app. The namespace above stays
+        // upstream's so the sources keep merging cleanly.
+        applicationId = "io.github.tchavei.openbung"
         minSdk = 26
         targetSdk = 35
         versionCode = 4
@@ -207,9 +209,9 @@ androidComponents {
     onVariants { variant ->
         val vName = android.defaultConfig.versionName ?: "unknown"
         val apkName = if (variant.buildType == "debug") {
-            "openbu-${variant.flavorName}-${variant.buildType}-$vName"
+            "openbu-ng-${variant.flavorName}-${variant.buildType}-$vName"
         } else {
-            "openbu-$vName"
+            "openbu-ng-$vName"
         }
         val renameTask = tasks.register<RenameApkTask>(
             "rename${variant.name.replaceFirstChar { it.uppercase() }}Apk",
