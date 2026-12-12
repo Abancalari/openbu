@@ -666,6 +666,10 @@ class MainActivity : ComponentActivity() {
                             onSetNozzleTemperatureForTool = { tool, temp -> viewModel.setNozzleTemperature(tool, temp) },
                             onSetBedTemperature = { viewModel.setBedTemperature(it) },
                             onSetFanSpeed = { fan, pwm -> viewModel.setFanSpeed(fan, pwm) },
+                            onStartAmsDrying = { amsId, filament, temp, hours, coolingTemp ->
+                                viewModel.setAmsDrying(amsId, true, filament, temp, hours, coolingTemp)
+                            },
+                            onStopAmsDrying = { amsId -> viewModel.setAmsDrying(amsId, false) },
                             onPrinterActionCommand = { viewModel.sendPrinterActionCommand(it) },
                             filaments = filamentCatalog,
                             onSetFilament = { amsId, trayId, profile, colorHex, extSpoolId ->

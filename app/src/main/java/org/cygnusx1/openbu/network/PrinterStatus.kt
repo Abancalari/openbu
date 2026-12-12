@@ -21,6 +21,26 @@ data class ExtSpool(
     val tray: AmsTray? = null,
 )
 
+// Built-in filament dryer of an AMS 2 Pro or AMS HT.
+data class AmsDryer(
+    // The AMS HT heats to 85 °C, the AMS 2 Pro to 65 °C.
+    val ht: Boolean = false,
+    // 0 off, 1 checking, 2 drying, 3 cooling, 4 stopping, 5 error, 6 heater cannot be stopped
+    val status: Int = 0,
+    // While drying: 1 heating, 2 dehumidifying
+    val subStatus: Int = 0,
+    val minutesLeft: Int = 0,
+    val filament: String = "",
+    val targetTemp: Int = 0,
+    val hours: Int = 0,
+    // Why the printer would refuse to start a cycle (dry_sf_reason codes).
+    val blockedReasons: List<Int> = emptyList(),
+) {
+    val maxTemp: Int get() = if (ht) 85 else 65
+    // The printer accepts a new cycle when the dryer is off or cooling down.
+    val idle: Boolean get() = status == 0 || status == 3
+}
+
 data class AmsUnit(
     val id: String = "",
     val model: String = "",
@@ -30,6 +50,8 @@ data class AmsUnit(
     // Extruder this AMS feeds (0 = right, 1 = left), from bits 8-11 of ams[].info.
     // Only meaningful on dual-nozzle printers.
     val nozzleId: Int? = null,
+    // null on AMS models without a dryer.
+    val dryer: AmsDryer? = null,
 )
 
 // AMS slots holding the same filament: when one runs out, the printer carries on with
@@ -93,6 +115,8 @@ data class PrinterStatus(
     // The printer's "AMS filament backup" setting; null until the printer reports it.
     val filamentBackupEnabled: Boolean? = null,
     val filamentBackupGroups: List<FilamentBackupGroup> = emptyList(),
+    // The printer accepts AMS drying commands over MQTT (bit 5 of the hex fun2 word).
+    val remoteDrySupported: Boolean = false,
     val spdLvl: Int = 2, // 2 = Normal = 100%
     val skippedObjects: List<Int> = emptyList(), // from s_obj
     val hmsErrors: List<HmsError> = emptyList(),

@@ -746,6 +746,12 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun setAmsDrying(amsId: Int, on: Boolean, filament: String = "", temp: Int = 0, hours: Int = 0, coolingTemp: Int = 0) {
+        viewModelScope.launch(Dispatchers.IO) {
+            mqttClient?.setAmsDrying(amsId, on, filament, temp, hours, coolingTemp)
+        }
+    }
+
     fun sendPrinterActionCommand(command: String) {
         viewModelScope.launch(Dispatchers.IO) {
             mqttClient?.sendPrinterActionCommand(command)

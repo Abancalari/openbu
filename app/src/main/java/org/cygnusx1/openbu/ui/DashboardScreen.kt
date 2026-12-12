@@ -121,6 +121,8 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import org.cygnusx1.openbu.R
 import org.cygnusx1.openbu.data.FilamentProfile
+import org.cygnusx1.openbu.data.AmsDryingPresets
+import org.cygnusx1.openbu.network.AmsDryer
 import org.cygnusx1.openbu.network.AmsTray
 import org.cygnusx1.openbu.network.AmsUnit
 import org.cygnusx1.openbu.network.FilamentBackupGroup
@@ -167,6 +169,8 @@ fun DashboardScreen(
     onSetNozzleTemperatureForTool: (Int, Int) -> Unit,
     onSetBedTemperature: (Int) -> Unit,
     onSetFanSpeed: (Int, Int) -> Unit,
+    onStartAmsDrying: (amsId: Int, filament: String, temp: Int, hours: Int, coolingTemp: Int) -> Unit,
+    onStopAmsDrying: (amsId: Int) -> Unit,
     onPrinterActionCommand: (String) -> Unit,
     filaments: List<FilamentProfile> = emptyList(),
     onSetFilament: (Int, Int, FilamentProfile, String, Int?) -> Unit = { _, _, _, _, _ -> },
@@ -185,6 +189,7 @@ fun DashboardScreen(
     var showPartFanDialog by remember { mutableStateOf(false) }
     var showAuxFanDialog by remember { mutableStateOf(false) }
     var showChamberFanDialog by remember { mutableStateOf(false) }
+    var dryingDialogAmsId by remember { mutableStateOf<String?>(null) }
     var filamentEditTarget by remember { mutableStateOf<FilamentEditTarget?>(null) }
 
     filamentEditTarget?.let { target ->
@@ -299,6 +304,27 @@ fun DashboardScreen(
                 showChamberFanDialog = false
             },
         )
+    }
+
+    dryingDialogAmsId?.let { amsId ->
+        val unit = printerStatus.amsUnits.firstOrNull { it.id == amsId }
+        val dryer = unit?.dryer
+        if (unit != null && dryer != null) {
+            AmsDryingDialog(
+                unit = unit,
+                dryer = dryer,
+                printing = printerStatus.gcodeState in setOf("RUNNING", "PAUSE", "PREPARE", "SLICING"),
+                onStart = { filament, temp, hours, coolingTemp ->
+                    onStartAmsDrying(amsId.toInt(), filament, temp, hours, coolingTemp)
+                    dryingDialogAmsId = null
+                },
+                onStop = {
+                    onStopAmsDrying(amsId.toInt())
+                    dryingDialogAmsId = null
+                },
+                onDismiss = { dryingDialogAmsId = null },
+            )
+        }
     }
 
     if (showHmsDialog) {
@@ -837,6 +863,28 @@ fun DashboardScreen(
                 onClick = { showChamberFanDialog = true },
             )
         }
+        if (printerStatus.remoteDrySupported) {
+            val dryers = printerStatus.amsUnits.mapNotNull { unit -> unit.dryer?.let { unit to it } }
+            dryers.forEach { (unit, dryer) ->
+                val amsId = unit.id.toIntOrNull() ?: 0
+                statusCards += StatusCardSpec(
+                    title = if (dryers.size == 1) {
+                        stringResource(R.string.ams_drying)
+                    } else {
+                        // Unit names as on the printer: A-D, HT-A for an AMS HT.
+                        stringResource(R.string.ams_drying_unit, if (amsId >= 128) "HT-${'A' + (amsId - 128)}" else "${'A' + amsId}")
+                    },
+                    iconRes = R.drawable.ic_ams_dry,
+                    value = if (dryer.status == 2) {
+                        stringResource(R.string.ams_dry_card_drying, dryer.targetTemp, dryer.minutesLeft / 60, dryer.minutesLeft % 60)
+                    } else {
+                        dryStatusLabel(dryer.status)
+                    },
+                    onClick = { dryingDialogAmsId = unit.id },
+                    active = !dryer.idle,
+                )
+            }
+        }
         // The two nozzle cards get a row of their own, left nozzle on the left, wide enough
         // for the nozzle material line.
         if (nozzleCards.isNotEmpty()) {
@@ -867,6 +915,7 @@ fun DashboardScreen(
                         value = card.value,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                         onClick = card.onClick,
+                        active = card.active,
                     )
                 }
                 // Pad short final rows so cards keep a consistent width across rows.
@@ -2002,6 +2051,176 @@ private fun TemperatureDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun dryStatusLabel(status: Int): String = stringResource(
+    when (status) {
+        0 -> R.string.ams_dry_off
+        1 -> R.string.ams_dry_checking
+        2 -> R.string.ams_dry_drying
+        3 -> R.string.ams_dry_cooling
+        4 -> R.string.ams_dry_stopping
+        6 -> R.string.ams_dry_cannot_stop
+        else -> R.string.ams_dry_error
+    }
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AmsDryingDialog(
+    unit: AmsUnit,
+    dryer: AmsDryer,
+    printing: Boolean,
+    onStart: (filament: String, temp: Int, hours: Int, coolingTemp: Int) -> Unit,
+    onStop: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    // One entry per loaded material: the name the drying command carries and its preset.
+    val materials = unit.trays.filter { it.trayType.isNotEmpty() }
+        .map { AmsDryingPresets.commandName(it.trayType, it.trayInfoIdx) to AmsDryingPresets.forMaterial(it.trayType, dryer.ht) }
+        .distinctBy { it.first }
+        .ifEmpty { listOf("PLA" to AmsDryingPresets.forMaterial("PLA", dryer.ht)) }
+    // During a print, as in BambuStudio, drying may not go above what the most
+    // heat-sensitive loaded material takes while it is being fed.
+    val maxTemp = if (printing) minOf(dryer.maxTemp, materials.minOf { it.second.temp(true) }) else dryer.maxTemp
+    val gentlest = materials.minBy { it.second.temp(printing) }
+    var selectedName by remember { mutableStateOf(gentlest.first) }
+    var temp by remember { mutableIntStateOf(gentlest.second.temp(printing).coerceIn(45, maxTemp)) }
+    var hours by remember { mutableIntStateOf(gentlest.second.hours(printing)) }
+    val selected = materials.firstOrNull { it.first == selectedName } ?: gentlest
+    val tooHotFor = materials.filter { it.second.heatDistortionTemp < temp }.map { it.first }
+    // Reason 6 (a task is running) is reported during any print and does not stop a cycle.
+    val blockedReasons = dryer.blockedReasons.filter { it != 6 }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.ams_drying)) },
+        text = {
+            Column {
+                Text(
+                    text = unit.model,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                if (!dryer.idle) {
+                    Text(
+                        text = listOfNotNull(
+                            dryStatusLabel(dryer.status),
+                            when (dryer.subStatus.takeIf { dryer.status == 2 }) {
+                                1 -> stringResource(R.string.ams_dry_heating)
+                                2 -> stringResource(R.string.ams_dry_dehumidifying)
+                                else -> null
+                            },
+                        ).joinToString(" · "),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(stringResource(R.string.ams_dry_settings, dryer.filament, dryer.targetTemp, dryer.hours))
+                    Text(stringResource(R.string.ams_dry_time_left, dryer.minutesLeft / 60, dryer.minutesLeft % 60))
+                    Text(stringResource(R.string.ams_dry_now, unit.temp, unit.humidity))
+                } else if (blockedReasons.isNotEmpty()) {
+                    Text(stringResource(R.string.ams_dry_blocked))
+                    blockedReasons.forEach { reason ->
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = stringResource(
+                                when (reason) {
+                                    1 -> R.string.ams_dry_reason_power
+                                    2 -> R.string.ams_dry_reason_busy
+                                    3 -> R.string.ams_dry_reason_outlet
+                                    4 -> R.string.ams_dry_reason_starting
+                                    5 -> R.string.ams_dry_reason_2d
+                                    7 -> R.string.ams_dry_reason_upgrading
+                                    8 -> R.string.ams_dry_reason_plug_power
+                                    9 -> R.string.ams_dry_reason_closing
+                                    10 -> R.string.ams_dry_reason_outlet_manual
+                                    else -> R.string.ams_dry_reason_system_busy
+                                }
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                } else {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        materials.forEach { (name, preset) ->
+                            FilterChip(
+                                selected = name == selected.first,
+                                onClick = {
+                                    selectedName = name
+                                    temp = preset.temp(printing).coerceIn(45, maxTemp)
+                                    hours = preset.hours(printing)
+                                },
+                                label = { Text(name) },
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RepeatingIconButton(onClick = { temp = (temp - 5).coerceAtLeast(45) }) {
+                            Text("−", style = MaterialTheme.typography.headlineMedium)
+                        }
+                        Text(stringResource(R.string.temp_celsius, temp), style = MaterialTheme.typography.headlineMedium)
+                        RepeatingIconButton(onClick = { temp = (temp + 5).coerceAtMost(maxTemp) }) {
+                            Text("+", style = MaterialTheme.typography.headlineMedium)
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RepeatingIconButton(onClick = { hours = (hours - 1).coerceAtLeast(1) }) {
+                            Text("−", style = MaterialTheme.typography.headlineMedium)
+                        }
+                        Text(stringResource(R.string.ams_dry_hours, hours), style = MaterialTheme.typography.headlineMedium)
+                        RepeatingIconButton(onClick = { hours = (hours + 1).coerceAtMost(72) }) {
+                            Text("+", style = MaterialTheme.typography.headlineMedium)
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    // One slot of fixed height for hint and warning, so the dialog does not
+                    // resize and move the buttons while the temperature is being changed.
+                    Text(
+                        text = if (tooHotFor.isNotEmpty()) {
+                            stringResource(R.string.ams_dry_too_hot, temp, tooHotFor.joinToString(", "))
+                        } else if (printing) {
+                            stringResource(R.string.ams_dry_print_limit, maxTemp)
+                        } else {
+                            stringResource(R.string.ams_dry_range, maxTemp)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (tooHotFor.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                        minLines = 3,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (!dryer.idle) {
+                TextButton(onClick = onStop) {
+                    Text(stringResource(R.string.ams_dry_stop), color = MaterialTheme.colorScheme.error)
+                }
+            } else if (blockedReasons.isEmpty()) {
+                TextButton(
+                    onClick = { onStart(selected.first, temp, hours, selected.second.softeningTemp) },
+                    enabled = tooHotFor.isEmpty(),
+                ) {
+                    Text(stringResource(R.string.ams_dry_start))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(if (dryer.idle && blockedReasons.isEmpty()) R.string.cancel else R.string.close))
             }
         },
     )

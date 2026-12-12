@@ -325,6 +325,39 @@ class BambuMqttClient(
         }
     }
 
+    // Starts (on) or stops the dryer of an AMS 2 Pro / AMS HT, with the fields BambuStudio sends.
+    // coolingTemp is the temperature the AMS cools down to before it reports the cycle done.
+    fun setAmsDrying(amsId: Int, on: Boolean, filament: String = "", temp: Int = 0, hours: Int = 0, coolingTemp: Int = 0) {
+        val out = socketOutput ?: return
+        val json = JSONObject().apply {
+            put("print", JSONObject().apply {
+                put("sequence_id", "0")
+                put("command", "ams_filament_drying")
+                put("ams_id", amsId)
+                if (on) put("zone_id", 0)
+                put("mode", if (on) 1 else 0)
+                put("filament", filament)
+                put("temp", temp)
+                put("duration", hours)
+                put("humidity", 0)
+                put("rotate_tray", false)
+                put("cooling_temp", coolingTemp)
+                put("close_power_conflict", false)
+            })
+        }
+        try {
+            val topic = "device/$serialNumber/request"
+            if (debugLogging) Log.d(TAG, "Publishing AMS drying to $topic: $json")
+            val packet = buildPublishPacket(topic, json.toString())
+            synchronized(out) {
+                out.write(packet)
+                out.flush()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to publish AMS drying command", e)
+        }
+    }
+
     fun setFilament(amsId: Int, trayId: Int, profile: FilamentProfile, colorHex: String, extSpoolId: Int? = null) {
         val out = socketOutput ?: return
         // ams_id is the hardware ID as reported by the printer:
@@ -819,6 +852,14 @@ class BambuMqttClient(
                     }
                     val amsId = amsObj.optString("id", "0")
                     val amsModel = amsModelMap[amsId] ?: "---"
+                    // info is a hex string. Low nibble = AMS model (3 = AMS 2 Pro, 4 = AMS HT,
+                    // the two with a dryer), bits 4-7 = drying status, bits 22-23 = drying
+                    // sub-status, bits 8-11 = the extruder the AMS is attached to on
+                    // dual-nozzle printers (e.g. "10001103" -> 1 = left).
+                    val info = amsObj.optString("info", "").toLongOrNull(16)
+                    val amsType = info?.let { (it and 0xF).toInt() }
+                    val drySetting = amsObj.optJSONObject("dry_setting")
+                    val dryReasons = amsObj.optJSONArray("dry_sf_reason")
                     units.add(AmsUnit(
                         id = amsId,
                         model = amsModel,
@@ -834,10 +875,17 @@ class BambuMqttClient(
                             }
                         },
                         trays = trays,
-                        // info is a hex string; bits 8-11 hold the extruder the AMS is
-                        // attached to on dual-nozzle printers (e.g. "10001103" -> 1 = left).
-                        nozzleId = amsObj.optString("info", "").toLongOrNull(16)
-                            ?.let { ((it shr 8) and 0xF).toInt() },
+                        nozzleId = info?.let { ((it shr 8) and 0xF).toInt() },
+                        dryer = if (info != null && (amsType == 3 || amsType == 4)) AmsDryer(
+                            ht = amsType == 4,
+                            status = ((info shr 4) and 0xF).toInt(),
+                            subStatus = ((info shr 22) and 0x3).toInt(),
+                            minutesLeft = amsObj.optInt("dry_time"),
+                            filament = drySetting?.optString("dry_filament") ?: "",
+                            targetTemp = drySetting?.optInt("dry_temperature") ?: 0,
+                            hours = drySetting?.optInt("dry_duration") ?: 0,
+                            blockedReasons = dryReasons?.let { arr -> (0 until arr.length()).map { arr.optInt(it) } } ?: emptyList(),
+                        ) else null,
                     ))
                 }
                 amsUnits = units
@@ -908,6 +956,9 @@ class BambuMqttClient(
             print.has("home_flag") -> (print.optInt("home_flag") shr 10) and 1 == 1
             else -> current.filamentBackupEnabled
         }
+
+        val remoteDrySupported = print.optString("fun2").toLongOrNull(16)
+            ?.let { (it shr 5) and 1L == 1L } ?: current.remoteDrySupported
 
         // Each filam_bak entry is a bitmask of the slots that back each other up. Bit
         // index = AMS id * 4 + slot; AMS HT units (ids from 128) use bit 16 + (id - 128).
@@ -1031,6 +1082,7 @@ class BambuMqttClient(
             trayNow = trayNow,
             filamentBackupEnabled = filamentBackupEnabled,
             filamentBackupGroups = filamentBackupGroups,
+            remoteDrySupported = remoteDrySupported,
             spdLvl = spdLvl,
             skippedObjects = skippedObjects,
             hmsErrors = hmsErrors,
