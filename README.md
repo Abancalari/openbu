@@ -53,15 +53,6 @@ These were open upstream and are merged here as-is:
 
 <hr style="display: inline-block; width: 100%; border: 1px dotted #ff00cc;">
 
-<p align="center" style="margin-top: -2em;">
-  <a href="https://discord.gg/vDuSpJEDrW">
-    <picture>
-      <source height="24px" media="(prefers-color-scheme: dark)" srcset="/assets/icons/Discord.png" />
-      <img height="24px" src="/assets/icons/Discord.png" />
-    </picture>
-  </a>
-</p>
-
 Openbu is a open source [Kotlin](https://en.wikipedia.org/wiki/Kotlin) based [Android](https://en.wikipedia.org/wiki/Android_(operating_system)) app written for [Bambu Lab](https://bambulab.com/en-us) printers in [Developer Mode](https://help.simplyprint.io/en/article/bambu-lab-lan-only-mode-and-developer-mode-how-to-enable-xa0hch/).
 
 ## Backstory(aka Why not Handy or Lanbu?)
@@ -132,10 +123,3 @@ There are two product flavors: `direct` for sideloaded APKs and `play` for [Play
 </p>
 
 [All screenshots](https://github.com/cygnusx-1-org/openbu/tree/master/screenshots)
-
-## Donations
-[<img src="./assets/badges/buymeacoffee_badge.png"
-    alt="Buy me a coffee"
-    height="80">](https://buymeacoffee.com/edgan)
-
-Any monetary donation would be appreciated. I am open to hardware donations.

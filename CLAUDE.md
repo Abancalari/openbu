@@ -6,7 +6,8 @@ Fork of cygnusx-1-org/openbu. Remote `upstream` is the original, `origin` is the
 
 README.md starts with the "Openbu-NG" section, which lists everything this fork changes.
 Update that section with every user-visible change, including the "How this was checked"
-list. The upstream README follows below the horizontal rule and its text stays untouched.
+list. The upstream README follows below the horizontal rule and its text stays untouched, except
+for its Discord link and Donations section, which the fork removed on purpose.
 
 ## Build
 
