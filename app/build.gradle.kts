@@ -28,13 +28,13 @@ android {
         applicationId = "org.cygnusx1.openbu"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
+        versionCode = 4
         // Base version only. The "-dirty" marker for builds from a tree with uncommitted changes
         // is applied to the APK/AAB *filenames* at execution time (see DirtyAwareTask), so it
         // can't go stale under the configuration cache and stays out of the user-visible manifest
         // version. A "-dirty" build is instead visible in the artifact filename (no automated
         // release guard exists yet).
-        versionName = "1.0.27"
+        versionName = "1.0.28"
     }
 
     signingConfigs {
