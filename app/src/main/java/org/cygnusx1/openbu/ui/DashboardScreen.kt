@@ -1006,6 +1006,30 @@ private fun PrintStatusCard(
 
     val fileName = printerStatus.gcodeFile.substringAfterLast("/")
 
+    // Pause / resume / stop act on the running job, so a stray tap must not send them.
+    var pendingAction by remember { mutableStateOf<String?>(null) }
+    pendingAction?.let { action ->
+        val (titleRes, messageRes, confirmRes) = when (action) {
+            "pause" -> Triple(R.string.confirm_pause_title, R.string.confirm_pause_message, R.string.pause)
+            "resume" -> Triple(R.string.confirm_resume_title, R.string.confirm_resume_message, R.string.resume)
+            else -> Triple(R.string.confirm_stop_title, R.string.confirm_stop_message, R.string.stop)
+        }
+        AlertDialog(
+            onDismissRequest = { pendingAction = null },
+            title = { Text(stringResource(titleRes)) },
+            text = { Text(stringResource(messageRes)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onPrinterActionCommand(action)
+                    pendingAction = null
+                }) { Text(stringResource(confirmRes)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingAction = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -1096,7 +1120,7 @@ private fun PrintStatusCard(
                     ) {
                         if (printerStatus.gcodeState == "RUNNING") {
                             FilledTonalButton(
-                                onClick = { onPrinterActionCommand("pause") },
+                                onClick = { pendingAction = "pause" },
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Icon(
@@ -1109,7 +1133,7 @@ private fun PrintStatusCard(
                             }
                         } else {
                             FilledTonalButton(
-                                onClick = { onPrinterActionCommand("resume") },
+                                onClick = { pendingAction = "resume" },
                                 modifier = Modifier.weight(1f),
                             ) {
                                 Icon(
@@ -1122,7 +1146,7 @@ private fun PrintStatusCard(
                             }
                         }
                         FilledTonalButton(
-                            onClick = { onPrinterActionCommand("stop") },
+                            onClick = { pendingAction = "stop" },
                             modifier = Modifier.weight(1f),
                         ) {
                             Icon(

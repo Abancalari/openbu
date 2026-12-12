@@ -20,6 +20,12 @@
     <string name="stop">Stop</string>
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
+    <string name="confirm_pause_title">Pause print?</string>
+    <string name="confirm_pause_message">The printer will pause the current job.</string>
+    <string name="confirm_resume_title">Resume print?</string>
+    <string name="confirm_resume_message">The printer will continue the current job.</string>
+    <string name="confirm_stop_title">Stop print?</string>
+    <string name="confirm_stop_message">This cancels the current job. It cannot be resumed.</string>
 
     <!-- Screen titles &amp; section labels -->
     <string name="settings">Settings</string>
