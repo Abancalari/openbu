@@ -110,6 +110,7 @@
     <string name="cd_about">About</string>
     <string name="cd_camera_preview">Camera preview</string>
     <string name="cd_camera_stream">Camera stream</string>
+    <string name="cd_share_screenshot">Share a screenshot</string>
     <string name="cd_build_plate">Build plate</string>
     <string name="cd_video">Video</string>
     <string name="cd_upload_file">Upload file</string>

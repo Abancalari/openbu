@@ -670,6 +670,13 @@ fun DashboardScreen(
                             )
                         }
                     }
+
+                    if (frame != null) {
+                        ScreenshotButton(
+                            onClick = { shareScreenshot(context, frame) },
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                        )
+                    }
                 }
             }
 
@@ -1560,6 +1567,8 @@ private fun FilamentBackupCard(
 
 @Composable
 private fun RtspStreamCard(player: ExoPlayer, onClick: () -> Unit, isRelayed: Boolean = false) {
+    val context = LocalContext.current
+    var playerView by remember { mutableStateOf<PlayerView?>(null) }
     Card(
         modifier = Modifier.fillMaxWidth().clickable { onClick() },
         shape = RoundedCornerShape(12.dp),
@@ -1570,6 +1579,7 @@ private fun RtspStreamCard(player: ExoPlayer, onClick: () -> Unit, isRelayed: Bo
                     PlayerView(ctx).apply {
                         this.player = player
                         useController = false
+                        playerView = this
                     }
                 },
                 update = { view -> view.player = player },
@@ -1596,6 +1606,11 @@ private fun RtspStreamCard(player: ExoPlayer, onClick: () -> Unit, isRelayed: Bo
                     )
                 }
             }
+
+            ScreenshotButton(
+                onClick = { playerView?.let { sharePlayerScreenshot(context, it) } },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
+            )
         }
     }
 }
