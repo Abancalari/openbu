@@ -3,6 +3,8 @@ package org.cygnusx1.openbu.network
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,6 +94,7 @@ class BambuMqttClient(
         // different printer family doesn't inherit the previous printer's latch.
         usesExtruderSnow = false
         scope.launch(Dispatchers.IO) {
+            var pingJob: Job? = null
             try {
                 if (debugLogging) Log.d(TAG, "Connecting to MQTT broker at $ip:8883, serial: $serialNumber")
                 val sslSocket = createSslConnection()
@@ -148,6 +151,23 @@ class BambuMqttClient(
                 requestStatus()
                 requestVersion()
 
+                // Reports only flow printer -> app, and the broker (enforced on the H2D) drops a
+                // client that stays silent for 1.5x the keep-alive declared in CONNECT.
+                pingJob = launch {
+                    while (isActive) {
+                        delay(KEEP_ALIVE_SECONDS * 500L)
+                        try {
+                            synchronized(out) {
+                                out.write(byteArrayOf(0xC0.toByte(), 0x00))
+                                out.flush()
+                            }
+                        } catch (e: IOException) {
+                            // Socket is gone; the read loop reports the loss.
+                            break
+                        }
+                    }
+                }
+
                 // Read loop — process incoming MQTT packets
                 while (coroutineContext.isActive) {
                     val headerByte = input.readByte().toInt() and 0xFF
@@ -164,10 +184,7 @@ class BambuMqttClient(
                             _reportReceived.value = true
                         }
                         4 -> if (debugLogging) Log.d(TAG, "PUBACK received") // PUBACK
-                        13 -> {                      // PINGREQ
-                            out.write(byteArrayOf(0xD0.toByte(), 0x00))
-                            out.flush()
-                        }
+                        13 -> {}                     // PINGRESP
                         else -> if (debugLogging) Log.d(TAG, "Received MQTT packet type $packetType, len=$remainLen")
                     }
                 }
@@ -186,6 +203,7 @@ class BambuMqttClient(
                     }
                 }
             } finally {
+                pingJob?.cancel()
                 _connected.value = false
                 closeSocket()
             }
@@ -982,7 +1000,7 @@ class BambuMqttClient(
         d.write("MQTT".toByteArray())    // Protocol name
         d.writeByte(4)                   // Protocol level (MQTT 3.1.1)
         d.writeByte(0xC2)               // Flags: username + password + clean session
-        d.writeShort(60)                 // Keep alive (seconds)
+        d.writeShort(KEEP_ALIVE_SECONDS) // Keep alive (seconds)
         // Payload
         d.writeShort(clientId.length)
         d.write(clientId.toByteArray())
@@ -1113,5 +1131,6 @@ class BambuMqttClient(
 
     companion object {
         private const val TAG = "BambuMqtt"
+        private const val KEEP_ALIVE_SECONDS = 60
     }
 }
