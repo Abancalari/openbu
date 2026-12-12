@@ -319,6 +319,7 @@ class MainActivity : ComponentActivity() {
                 val ftpError by viewModel.ftpError.collectAsState()
                 val ftpTransferProgress by viewModel.ftpTransferProgress.collectAsState()
                 val ftpTransferName by viewModel.ftpTransferName.collectAsState()
+                val ftpShareFile by viewModel.ftpShareFile.collectAsState()
 
                 val timelapseListState = androidx.compose.foundation.lazy.rememberLazyListState()
                 val timelapseScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -428,6 +429,16 @@ class MainActivity : ComponentActivity() {
                             onNavigateTo = { viewModel.navigateTo(it) },
                             onNavigateUp = { viewModel.navigateUp() },
                             onDownloadFile = { viewModel.downloadFile(it) },
+                            onClearTransferStatus = { viewModel.clearFtpTransferStatus() },
+                            shareFile = ftpShareFile,
+                            onShareFile = { viewModel.downloadFile(it, share = true) },
+                            onShareHandled = { viewModel.clearFtpShareFile() },
+                            onOpenTimelapses = {
+                                viewModel.closeFileManager()
+                                showFileManager = false
+                                viewModel.openTimelapse()
+                                showTimelapse = true
+                            },
                             onDeleteFile = { viewModel.deleteFtpFile(it) },
                             onUploadFile = { viewModel.uploadFile(it) },
                             onClearError = { viewModel.clearFtpError() },

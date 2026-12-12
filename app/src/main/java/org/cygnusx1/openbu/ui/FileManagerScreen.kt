@@ -3,9 +3,7 @@ package org.cygnusx1.openbu.ui
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,10 +19,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.CreateNewFolder
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,7 +34,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -48,11 +52,33 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.cygnusx1.openbu.R
 import org.cygnusx1.openbu.network.FtpFileEntry
+import java.io.File
+
+// Folders at the top level of the printer's storage that get a readable name.
+private val FolderLabels = mapOf(
+    "cache" to R.string.folder_cache,
+    "ipcam" to R.string.folder_ipcam,
+    "timelapse" to R.string.folder_timelapse,
+)
+
+// Android has no type of its own for .3mf and .gcode files and reports most of them as
+// generic binary or text, so the picker can only leave out what is clearly something else.
+private val UploadMimeTypes = arrayOf(
+    "application/octet-stream",
+    "model/3mf",
+    "application/vnd.ms-package.3dmanufacturing-3dmodel+xml",
+    "text/x.gcode",
+    "text/x-gcode",
+    "text/plain",
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -67,6 +93,11 @@ fun FileManagerScreen(
     onNavigateTo: (String) -> Unit,
     onNavigateUp: () -> Unit,
     onDownloadFile: (FtpFileEntry) -> Unit,
+    onClearTransferStatus: () -> Unit,
+    shareFile: File?,
+    onShareFile: (FtpFileEntry) -> Unit,
+    onShareHandled: () -> Unit,
+    onOpenTimelapses: () -> Unit,
     onDeleteFile: (FtpFileEntry) -> Unit,
     onUploadFile: (Uri) -> Unit,
     onClearError: () -> Unit,
@@ -74,6 +105,31 @@ fun FileManagerScreen(
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var fileToDelete by remember { mutableStateOf<FtpFileEntry?>(null) }
+    var selectedFile by remember { mutableStateOf<FtpFileEntry?>(null) }
+
+    selectedFile?.let { entry ->
+        ModalBottomSheet(onDismissRequest = { selectedFile = null }) {
+            Text(
+                text = entry.name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+            FileAction(Icons.Filled.Download, stringResource(R.string.file_action_download)) {
+                selectedFile = null
+                onDownloadFile(entry)
+            }
+            FileAction(Icons.Filled.Share, stringResource(R.string.file_action_share)) {
+                selectedFile = null
+                onShareFile(entry)
+            }
+            FileAction(Icons.Filled.Delete, stringResource(R.string.delete)) {
+                selectedFile = null
+                fileToDelete = entry
+            }
+        }
+    }
 
     if (fileToDelete != null) {
         AlertDialog(
@@ -109,6 +165,27 @@ fun FileManagerScreen(
         }
     }
 
+    // A name without progress is the result of a finished download ("Saved to Downloads/...").
+    LaunchedEffect(transferName, transferProgress) {
+        if (transferName != null && transferProgress == null) {
+            snackbarHostState.showSnackbar(transferName)
+            onClearTransferStatus()
+        }
+    }
+
+    val context = LocalContext.current
+    LaunchedEffect(shareFile) {
+        if (shareFile != null) {
+            openShareSheet(context, shareFile)
+            onShareHandled()
+        }
+    }
+
+    // The camera folder holds an index file and a thumbnail folder that are of no use here.
+    val visibleFiles = remember(fileList, currentPath) {
+        if (currentPath == "/ipcam") fileList.filterNot { it.name == "index" || it.name == "thumbnail" } else fileList
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -136,11 +213,13 @@ fun FileManagerScreen(
                     }
                 },
                 actions = {
-                    IconButton(
-                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                    TextButton(
+                        onClick = { filePicker.launch(UploadMimeTypes) },
                         enabled = transferProgress == null,
                     ) {
-                        Icon(Icons.Filled.Upload, contentDescription = stringResource(R.string.cd_upload_file))
+                        Icon(Icons.Filled.Upload, contentDescription = null)
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(R.string.upload))
                     }
                 },
             )
@@ -192,11 +271,11 @@ fun FileManagerScreen(
             }
 
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-                if (isLoading && fileList.isEmpty() && transferProgress == null) {
+                if (isLoading && visibleFiles.isEmpty() && transferProgress == null) {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center),
                     )
-                } else if (fileList.isEmpty() && !isLoading && transferProgress == null) {
+                } else if (visibleFiles.isEmpty() && !isLoading && transferProgress == null) {
                     Text(
                         text = stringResource(R.string.directory_empty),
                         modifier = Modifier.align(Alignment.Center),
@@ -216,7 +295,7 @@ fun FileManagerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Icon(
-                                        Icons.Filled.CreateNewFolder,
+                                        Icons.Filled.ArrowUpward,
                                         contentDescription = stringResource(R.string.cd_parent_directory),
                                         modifier = Modifier.size(24.dp),
                                         tint = MaterialTheme.colorScheme.primary,
@@ -228,23 +307,21 @@ fun FileManagerScreen(
                             }
                         }
 
-                        items(fileList, key = { it.name }) { entry ->
+                        items(visibleFiles, key = { it.name }) { entry ->
+                            val topLevelFolder = currentPath == "/" && entry.isDirectory
                             FileEntryRow(
                                 entry = entry,
+                                label = if (topLevelFolder) FolderLabels[entry.name]?.let { stringResource(it) } else null,
                                 // One FTPS control connection: a second command mid-transfer
                                 // would interleave with it.
                                 onClick = {
                                     if (transferProgress == null) {
-                                        if (entry.isDirectory) {
-                                            onNavigateTo(entry.name)
-                                        } else {
-                                            onDownloadFile(entry)
+                                        when {
+                                            // The Timelapses screen shows this folder with previews.
+                                            topLevelFolder && entry.name == "timelapse" -> onOpenTimelapses()
+                                            entry.isDirectory -> onNavigateTo(entry.name)
+                                            else -> selectedFile = entry
                                         }
-                                    }
-                                },
-                                onLongClick = {
-                                    if (transferProgress == null && !entry.isDirectory) {
-                                        fileToDelete = entry
                                     }
                                 },
                             )
@@ -253,7 +330,7 @@ fun FileManagerScreen(
                     }
                 }
 
-                if (isLoading && fileList.isNotEmpty()) {
+                if (isLoading && visibleFiles.isNotEmpty()) {
                     CircularProgressIndicator(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -267,17 +344,26 @@ fun FileManagerScreen(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun FileAction(icon: ImageVector, text: String, onClick: () -> Unit) {
+    ListItem(
+        headlineContent = { Text(text) },
+        leadingContent = { Icon(icon, contentDescription = null) },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
 @Composable
 private fun FileEntryRow(
     entry: FtpFileEntry,
+    label: String?,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -294,11 +380,18 @@ private fun FileEntryRow(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = entry.name,
+                text = label ?: entry.name,
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            if (label != null) {
+                Text(
+                    text = entry.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             if (!entry.isDirectory) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

@@ -114,9 +114,14 @@
     <string name="cd_share_screenshot">Share a screenshot</string>
     <string name="cd_share_video">Share the video</string>
     <string name="cd_delete_video">Delete the video</string>
+    <string name="upload">Upload</string>
+    <string name="file_action_download">Save to Downloads</string>
+    <string name="file_action_share">Share</string>
+    <string name="folder_cache">Print job files</string>
+    <string name="folder_ipcam">Camera recordings</string>
+    <string name="folder_timelapse">Timelapses</string>
     <string name="cd_build_plate">Build plate</string>
     <string name="cd_video">Video</string>
-    <string name="cd_upload_file">Upload file</string>
     <string name="cd_cancel_transfer">Cancel transfer</string>
     <string name="cd_cancel_download">Cancel download</string>
     <string name="cd_parent_directory">Parent directory</string>
@@ -263,7 +268,7 @@
 
     <!-- File manager -->
     <string name="directory_empty">Directory is empty</string>
-    <string name="parent_directory">..</string>
+    <string name="parent_directory">Parent folder</string>
 
     <!-- Timelapse -->
     <string name="no_recordings_found">No recordings found</string>

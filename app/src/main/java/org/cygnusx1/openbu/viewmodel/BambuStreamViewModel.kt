@@ -178,6 +178,10 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
     private val _ftpTransferName = MutableStateFlow<String?>(null)
     val ftpTransferName: StateFlow<String?> = _ftpTransferName.asStateFlow()
 
+    // A file downloaded from the file manager, waiting to be handed to the share sheet.
+    private val _ftpShareFile = MutableStateFlow<File?>(null)
+    val ftpShareFile: StateFlow<File?> = _ftpShareFile.asStateFlow()
+
     // Timelapse state flows
     private val _timelapseFileList = MutableStateFlow<List<FtpFileEntry>>(emptyList())
     val timelapseFileList: StateFlow<List<FtpFileEntry>> = _timelapseFileList.asStateFlow()
@@ -1359,7 +1363,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
-    fun downloadFile(entry: FtpFileEntry) {
+    fun downloadFile(entry: FtpFileEntry, share: Boolean = false) {
         val client = ftpClient ?: return
         val currentPath = _currentFtpPath.value
         val remotePath = if (currentPath.endsWith("/")) "$currentPath${entry.name}" else "$currentPath/${entry.name}"
@@ -1369,8 +1373,16 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
 
         ftpTransferJob = viewModelScope.launch {
             try {
-                val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-                val file = File(downloadsDir, entry.name)
+                val dir = if (share) {
+                    // Holds one file at a time, so shared files do not pile up.
+                    File(getApplication<Application>().cacheDir, "share").apply {
+                        deleteRecursively()
+                        mkdirs()
+                    }
+                } else {
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                }
+                val file = File(dir, entry.name)
                 FileOutputStream(file).use { output ->
                     client.downloadFile(remotePath, output, totalSize = entry.size) { bytesRead, totalBytes ->
                         if (totalBytes > 0) {
@@ -1378,7 +1390,12 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
                         }
                     }
                 }
-                _ftpTransferName.value = "Saved to Downloads/${entry.name}"
+                if (share) {
+                    _ftpTransferName.value = null
+                    _ftpShareFile.value = file
+                } else {
+                    _ftpTransferName.value = "Saved to Downloads/${entry.name}"
+                }
                 _ftpTransferProgress.value = null
             } catch (e: CancellationException) {
                 _ftpTransferName.value = null
@@ -1487,6 +1504,10 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         _ftpError.value = null
     }
 
+    fun clearFtpShareFile() {
+        _ftpShareFile.value = null
+    }
+
     fun closeFileManager() {
         val ftp = ftpClient
         ftpClient = null
@@ -1496,6 +1517,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         _ftpLoading.value = false
         _ftpTransferName.value = null
         _ftpTransferProgress.value = null
+        _ftpShareFile.value = null
         viewModelScope.launch(Dispatchers.IO) {
             ftp?.close()
         }
