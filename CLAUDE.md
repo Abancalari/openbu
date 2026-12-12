@@ -4,9 +4,9 @@ Fork of cygnusx-1-org/openbu. Remote `upstream` is the original, `origin` is the
 
 ## README
 
-The upstream README text stays untouched. Everything this fork changes is listed in the
-"Fork changes" section at the end of README.md, below the horizontal rule. Update that
-section with every user-visible change, including the "How this was checked" list.
+README.md starts with the "Fork changes" section, which lists everything this fork changes.
+Update that section with every user-visible change, including the "How this was checked"
+list. The upstream README follows below the horizontal rule and its text stays untouched.
 
 ## Build
 
