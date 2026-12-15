@@ -469,6 +469,28 @@ class BambuMqttClient(
         }
     }
 
+    fun setChamberTemperature(temp: Int) {
+        val out = socketOutput ?: return
+        val json = JSONObject().apply {
+            put("print", JSONObject().apply {
+                put("sequence_id", "0")
+                put("command", "set_ctt")
+                put("ctt_val", temp)
+            })
+        }
+        try {
+            val topic = "device/$serialNumber/request"
+            if (debugLogging) Log.d(TAG, "Publishing chamber target=$temp to $topic")
+            val packet = buildPublishPacket(topic, json.toString())
+            synchronized(out) {
+                out.write(packet)
+                out.flush()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to publish chamber temperature", e)
+        }
+    }
+
     fun setFanSpeed(fan: Int, speedPwm: Int) {
         // G-code: M106 P{fan} S{speedPwm}
         // fan: 1=part cooling, 2=aux/big, 3=chamber
@@ -713,6 +735,19 @@ class BambuMqttClient(
         return null
     }
 
+    // Chamber target: the high half of device.ctc.info.temp (H2 family, X2D), or
+    // top-level "ctt" (X1E).
+    private fun parseChamberTarget(print: JSONObject): Float? {
+        val info = print.optJSONObject("device")?.optJSONObject("ctc")?.optJSONObject("info")
+        if (info != null && info.has("temp")) {
+            return (info.optDouble("temp").toLong() shr 16).toFloat()
+        }
+        if (print.has("ctt")) {
+            return print.optDouble("ctt").toFloat()
+        }
+        return null
+    }
+
     private fun parsePrinterStatus(print: JSONObject) {
         val current = _printerStatus.value
 
@@ -730,6 +765,9 @@ class BambuMqttClient(
         val bedTemper = if (print.has("bed_temper")) print.optDouble("bed_temper").toFloat() else current.bedTemper
         val bedTarget = if (print.has("bed_target_temper")) print.optDouble("bed_target_temper").toFloat() else current.bedTargetTemper
         val chamberTemper = parseChamberTemper(print) ?: current.chamberTemper
+        val chamberTarget = parseChamberTarget(print) ?: current.chamberTargetTemper
+        val airDuctMode = print.optJSONObject("device")?.optJSONObject("airduct")
+            ?.takeIf { it.has("modeCur") }?.optInt("modeCur") ?: current.airDuctMode
         val isMock = if (print.has("mock")) print.optBoolean("mock") else current.isMock
         // fan_gear packs 0-255 PWM values: bits 0-7 cooling, 8-15 big_fan1, 16-23 big_fan2
         val heatbreakFan: Int
@@ -1070,6 +1108,8 @@ class BambuMqttClient(
             bedTemper = bedTemper,
             bedTargetTemper = bedTarget,
             chamberTemper = chamberTemper,
+            chamberTargetTemper = chamberTarget,
+            airDuctMode = airDuctMode,
             isMock = isMock,
             heatbreakFanSpeed = heatbreakFan,
             coolingFanSpeed = coolingFan,

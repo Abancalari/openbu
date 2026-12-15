@@ -6,16 +6,18 @@ enum class PrinterSeries(
     val maxNozzleTemp: Int,
     val maxBedTemp: Int,
     val hasChamberTemp: Boolean,  // has an active chamber temperature sensor
+    val maxChamberTemp: Int? = null,  // highest chamber target the printer accepts; null = read-only
+    val chamberHeatingModeTemp: Int? = null,  // targets from here up switch the air duct to heating mode
     val wikiTag: String,  // tag used in hms-errors.json / Bambu wiki URLs
 ) {
     P1(isEnclosed = true,  usesMjpegCamera = true,  maxNozzleTemp = 300, maxBedTemp = 100, hasChamberTemp = false, wikiTag = "x1"),
     P2(isEnclosed = true,  usesMjpegCamera = false, maxNozzleTemp = 300, maxBedTemp = 110, hasChamberTemp = true,  wikiTag = "p2s"),
     A1(isEnclosed = false, usesMjpegCamera = true,  maxNozzleTemp = 300, maxBedTemp = 100, hasChamberTemp = false, wikiTag = "a1"),
     A1_MINI(isEnclosed = false, usesMjpegCamera = true,  maxNozzleTemp = 300, maxBedTemp = 80,  hasChamberTemp = false, wikiTag = "a1-mini"),
-    H2(isEnclosed = true,  usesMjpegCamera = false, maxNozzleTemp = 350, maxBedTemp = 120, hasChamberTemp = true,  wikiTag = "h2"),
+    H2(isEnclosed = true,  usesMjpegCamera = false, maxNozzleTemp = 350, maxBedTemp = 120, hasChamberTemp = true,  maxChamberTemp = 65, chamberHeatingModeTemp = 40, wikiTag = "h2"),
     X1(isEnclosed = true,  usesMjpegCamera = false, maxNozzleTemp = 300, maxBedTemp = 110, hasChamberTemp = true,  wikiTag = "x1"),
-    X1E(isEnclosed = true, usesMjpegCamera = false, maxNozzleTemp = 320, maxBedTemp = 110, hasChamberTemp = true,  wikiTag = "x1"),
-    X2D(isEnclosed = true, usesMjpegCamera = false, maxNozzleTemp = 300, maxBedTemp = 120, hasChamberTemp = true,  wikiTag = "x2d"),
+    X1E(isEnclosed = true, usesMjpegCamera = false, maxNozzleTemp = 320, maxBedTemp = 110, hasChamberTemp = true,  maxChamberTemp = 60, wikiTag = "x1"),
+    X2D(isEnclosed = true, usesMjpegCamera = false, maxNozzleTemp = 300, maxBedTemp = 120, hasChamberTemp = true,  maxChamberTemp = 65, chamberHeatingModeTemp = 40, wikiTag = "x2d"),
     UNKNOWN(isEnclosed = true, usesMjpegCamera = false, maxNozzleTemp = 300, maxBedTemp = 110, hasChamberTemp = false, wikiTag = ""),
 }
 

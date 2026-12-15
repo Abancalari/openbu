@@ -174,6 +174,7 @@ fun DashboardScreen(
     onSetNozzleTemperature: (Int) -> Unit,
     onSetNozzleTemperatureForTool: (Int, Int) -> Unit,
     onSetBedTemperature: (Int) -> Unit,
+    onSetChamberTemperature: (Int) -> Unit,
     onSetFanSpeed: (Int, Int) -> Unit,
     onStartAmsDrying: (amsId: Int, filament: String, temp: Int, hours: Int, coolingTemp: Int) -> Unit,
     onStopAmsDrying: (amsId: Int) -> Unit,
@@ -192,6 +193,8 @@ fun DashboardScreen(
     var showNozzleDialog by remember { mutableStateOf(false) }
     var nozzleDialogTool by remember { mutableStateOf<Int?>(null) }
     var showBedDialog by remember { mutableStateOf(false) }
+    var showChamberDialog by remember { mutableStateOf(false) }
+    var chamberHeatingConfirmTemp by remember { mutableStateOf<Int?>(null) }
     var showPartFanDialog by remember { mutableStateOf(false) }
     var showAuxFanDialog by remember { mutableStateOf(false) }
     var showChamberFanDialog by remember { mutableStateOf(false) }
@@ -260,6 +263,56 @@ fun DashboardScreen(
             onConfirm = { temp ->
                 onSetBedTemperature(temp)
                 showBedDialog = false
+            },
+        )
+    }
+
+    // Same rules as BambuStudio: no change in cooling mode during a print, and a target
+    // at or above the heating threshold needs a confirmation unless already heating.
+    val maxChamberTemp = series.maxChamberTemp
+    if (showChamberDialog && maxChamberTemp != null) {
+        if (printerStatus.airDuctMode == 0 && printerStatus.gcodeState in setOf("RUNNING", "PAUSE", "PREPARE", "SLICING")) {
+            AlertDialog(
+                onDismissRequest = { showChamberDialog = false },
+                title = { Text(stringResource(R.string.chamber_temperature)) },
+                text = { Text(stringResource(R.string.chamber_cooling_mode_blocked)) },
+                confirmButton = {
+                    TextButton(onClick = { showChamberDialog = false }) { Text(stringResource(R.string.ok)) }
+                },
+            )
+        } else {
+            TemperatureDialog(
+                title = stringResource(R.string.chamber_temperature),
+                presetKey = "chamber_presets",
+                currentTemp = printerStatus.chamberTargetTemper.toInt(),
+                maxTemp = maxChamberTemp,
+                onDismiss = { showChamberDialog = false },
+                onConfirm = { temp ->
+                    val heatingModeTemp = series.chamberHeatingModeTemp
+                    if (heatingModeTemp != null && temp >= heatingModeTemp && printerStatus.airDuctMode != 1) {
+                        chamberHeatingConfirmTemp = temp
+                    } else {
+                        onSetChamberTemperature(temp)
+                    }
+                    showChamberDialog = false
+                },
+            )
+        }
+    }
+
+    chamberHeatingConfirmTemp?.let { temp ->
+        AlertDialog(
+            onDismissRequest = { chamberHeatingConfirmTemp = null },
+            title = { Text(stringResource(R.string.chamber_heating_mode_title)) },
+            text = { Text(stringResource(R.string.chamber_heating_mode_message, series.chamberHeatingModeTemp ?: 0)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onSetChamberTemperature(temp)
+                    chamberHeatingConfirmTemp = null
+                }) { Text(stringResource(R.string.set)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { chamberHeatingConfirmTemp = null }) { Text(stringResource(R.string.cancel)) }
             },
         )
     }
@@ -859,7 +912,12 @@ fun DashboardScreen(
             statusCards += StatusCardSpec(
                 title = stringResource(R.string.chamber),
                 iconRes = R.drawable.ic_chamber_temp,
-                value = stringResource(R.string.temp_celsius, printerStatus.chamberTemper.toInt()),
+                value = if (series.maxChamberTemp != null) {
+                    stringResource(R.string.temp_current_target, printerStatus.chamberTemper, printerStatus.chamberTargetTemper)
+                } else {
+                    stringResource(R.string.temp_celsius, printerStatus.chamberTemper.toInt())
+                },
+                onClick = if (series.maxChamberTemp != null) { { showChamberDialog = true } } else null,
             )
         }
         statusCards += StatusCardSpec(

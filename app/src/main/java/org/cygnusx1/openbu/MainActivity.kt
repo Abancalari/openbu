@@ -687,6 +687,7 @@ class MainActivity : ComponentActivity() {
                             onSetNozzleTemperature = { viewModel.setNozzleTemperature(it) },
                             onSetNozzleTemperatureForTool = { tool, temp -> viewModel.setNozzleTemperature(tool, temp) },
                             onSetBedTemperature = { viewModel.setBedTemperature(it) },
+                            onSetChamberTemperature = { viewModel.setChamberTemperature(it) },
                             onSetFanSpeed = { fan, pwm -> viewModel.setFanSpeed(fan, pwm) },
                             onStartAmsDrying = { amsId, filament, temp, hours, coolingTemp ->
                                 viewModel.setAmsDrying(amsId, true, filament, temp, hours, coolingTemp)

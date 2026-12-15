@@ -94,6 +94,9 @@ data class PrinterStatus(
     val bedTemper: Float = 0f,
     val bedTargetTemper: Float = 0f,
     val chamberTemper: Float = 0f,
+    val chamberTargetTemper: Float = 0f,
+    // device.airduct.modeCur: 0 = cooling, 1 = heating; null when the printer has no air duct.
+    val airDuctMode: Int? = null,
     // True when the connected "printer" is an openbu-mock instance (it labels itself
     // via a "mock" field in its status report). Used to skip auto-saving mocks.
     val isMock: Boolean = false,

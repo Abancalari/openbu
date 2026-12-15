@@ -215,6 +215,10 @@
     <string name="right_nozzle_temperature">Right Nozzle Temperature</string>
     <string name="nozzle_n_temperature">Nozzle %1$d Temperature</string>
     <string name="bed_temperature">Bed Temperature</string>
+    <string name="chamber_temperature">Chamber Temperature</string>
+    <string name="chamber_cooling_mode_blocked">Chamber temperature cannot be changed in cooling mode while printing.</string>
+    <string name="chamber_heating_mode_title">Switch to heating mode?</string>
+    <string name="chamber_heating_mode_message">At %1$d °C or above the printer switches its air duct to heating mode by itself.</string>
     <string name="part_fan_speed">Part Fan Speed</string>
     <string name="aux_fan_speed">Aux Fan Speed</string>
     <string name="chamber_fan_speed">Chamber Fan Speed</string>
