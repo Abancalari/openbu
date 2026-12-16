@@ -637,6 +637,7 @@ class MainActivity : ComponentActivity() {
                                 ?: ""
                         }
                         val dashRelayEnabled by viewModel.relayEnabled.collectAsState()
+                        val chamberSetError by viewModel.chamberSetError.collectAsState()
                         // Wrap in a Box so the fullscreen VLC overlay can sit above the dashboard
                         // without unmounting it. DashboardScreen (and the card VLC view) stays
                         // composed the whole time, keeping the card player's SurfaceView alive.
@@ -688,6 +689,8 @@ class MainActivity : ComponentActivity() {
                             onSetNozzleTemperatureForTool = { tool, temp -> viewModel.setNozzleTemperature(tool, temp) },
                             onSetBedTemperature = { viewModel.setBedTemperature(it) },
                             onSetChamberTemperature = { viewModel.setChamberTemperature(it) },
+                            chamberSetError = chamberSetError,
+                            onDismissChamberSetError = { viewModel.clearChamberSetError() },
                             onSetFanSpeed = { fan, pwm -> viewModel.setFanSpeed(fan, pwm) },
                             onStartAmsDrying = { amsId, filament, temp, hours, coolingTemp ->
                                 viewModel.setAmsDrying(amsId, true, filament, temp, hours, coolingTemp)

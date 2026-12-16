@@ -219,6 +219,7 @@
     <string name="chamber_cooling_mode_blocked">Chamber temperature cannot be changed in cooling mode while printing.</string>
     <string name="chamber_heating_mode_title">Switch to heating mode?</string>
     <string name="chamber_heating_mode_message">At %1$d °C or above the printer switches its air duct to heating mode by itself.</string>
+    <string name="chamber_low_temp_filament_blocked">Low temperature filament (PLA/PETG/TPU) is loaded in the extruder. In order to avoid extruder clogging, it is not allowed to set the chamber temperature.</string>
     <string name="part_fan_speed">Part Fan Speed</string>
     <string name="aux_fan_speed">Aux Fan Speed</string>
     <string name="chamber_fan_speed">Chamber Fan Speed</string>

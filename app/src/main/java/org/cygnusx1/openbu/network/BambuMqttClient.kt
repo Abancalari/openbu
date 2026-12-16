@@ -67,6 +67,10 @@ class BambuMqttClient(
     private val _printerStatus = MutableStateFlow(PrinterStatus())
     val printerStatus: StateFlow<PrinterStatus> = _printerStatus.asStateFlow()
 
+    private val _chamberSetError = MutableStateFlow<Int?>(null)
+    val chamberSetError: StateFlow<Int?> = _chamberSetError.asStateFlow()
+    @Volatile private var awaitingChamberReply = false
+
     // Flips true once a PUBLISH is received on our subscribed device/<serial>/report topic.
     // The broker only delivers messages for the exact serial we subscribed to (and drops the
     // connection for a wrong serial), so this is proof the serial is valid.
@@ -100,6 +104,8 @@ class BambuMqttClient(
         // different printer family doesn't inherit the previous printer's latch.
         usesExtruderSnow = false
         hasChamberLight2 = false
+        awaitingChamberReply = false
+        _chamberSetError.value = null
         scope.launch(Dispatchers.IO) {
             var pingJob: Job? = null
             try {
@@ -469,6 +475,10 @@ class BambuMqttClient(
         }
     }
 
+    fun clearChamberSetError() {
+        _chamberSetError.value = null
+    }
+
     fun setChamberTemperature(temp: Int) {
         val out = socketOutput ?: return
         val json = JSONObject().apply {
@@ -478,6 +488,8 @@ class BambuMqttClient(
                 put("ctt_val", temp)
             })
         }
+        _chamberSetError.value = null
+        awaitingChamberReply = true
         try {
             val topic = "device/$serialNumber/request"
             if (debugLogging) Log.d(TAG, "Publishing chamber target=$temp to $topic")
@@ -487,6 +499,7 @@ class BambuMqttClient(
                 out.flush()
             }
         } catch (e: Exception) {
+            awaitingChamberReply = false
             Log.e(TAG, "Failed to publish chamber temperature", e)
         }
     }
@@ -674,6 +687,14 @@ class BambuMqttClient(
         }
 
         val print = root.optJSONObject("print") ?: return
+
+        if (print.optString("command") == "set_ctt" && awaitingChamberReply) {
+            awaitingChamberReply = false
+            val errno = print.optInt("errno", 0)
+            if (errno == -2) {
+                _chamberSetError.value = errno
+            }
+        }
 
         // When ams_filament_setting succeeds, request a full status refresh
         if (print.optString("command") == "ams_filament_setting" &&

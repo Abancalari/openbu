@@ -175,6 +175,8 @@ fun DashboardScreen(
     onSetNozzleTemperatureForTool: (Int, Int) -> Unit,
     onSetBedTemperature: (Int) -> Unit,
     onSetChamberTemperature: (Int) -> Unit,
+    chamberSetError: Int? = null,
+    onDismissChamberSetError: () -> Unit = {},
     onSetFanSpeed: (Int, Int) -> Unit,
     onStartAmsDrying: (amsId: Int, filament: String, temp: Int, hours: Int, coolingTemp: Int) -> Unit,
     onStopAmsDrying: (amsId: Int) -> Unit,
@@ -314,6 +316,17 @@ fun DashboardScreen(
             },
             dismissButton = {
                 TextButton(onClick = { chamberHeatingConfirmTemp = null }) { Text(stringResource(R.string.cancel)) }
+            },
+        )
+    }
+
+    if (chamberSetError == -2) {
+        AlertDialog(
+            onDismissRequest = onDismissChamberSetError,
+            title = { Text(stringResource(R.string.chamber_temperature)) },
+            text = { Text(stringResource(R.string.chamber_low_temp_filament_blocked)) },
+            confirmButton = {
+                TextButton(onClick = onDismissChamberSetError) { Text(stringResource(R.string.ok)) }
             },
         )
     }

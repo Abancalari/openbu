@@ -66,6 +66,9 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
     private val _printerStatus = MutableStateFlow(PrinterStatus())
     val printerStatus: StateFlow<PrinterStatus> = _printerStatus.asStateFlow()
 
+    private val _chamberSetError = MutableStateFlow<Int?>(null)
+    val chamberSetError: StateFlow<Int?> = _chamberSetError.asStateFlow()
+
     // A newer release found at start-up, until the prompt is answered.
     private val _availableUpdate = MutableStateFlow<String?>(null)
     val availableUpdate: StateFlow<String?> = _availableUpdate.asStateFlow()
@@ -713,6 +716,9 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
                 mqtt.printerStatus.collect { _printerStatus.value = it }
             }
             launch {
+                mqtt.chamberSetError.collect { _chamberSetError.value = it }
+            }
+            launch {
                 mqtt.mqttDataMessages.collect { _mqttDataMessages.value = it }
             }
             launch {
@@ -763,6 +769,11 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch(Dispatchers.IO) {
             mqttClient?.setChamberTemperature(temp)
         }
+    }
+
+    fun clearChamberSetError() {
+        _chamberSetError.value = null
+        mqttClient?.clearChamberSetError()
     }
 
     fun setFanSpeed(fan: Int, speedPwm: Int) {
@@ -950,6 +961,7 @@ class BambuStreamViewModel(application: Application) : AndroidViewModel(applicat
         _fps.value = 0f
         _isLightOn.value = null
         _isMqttConnected.value = false
+        _chamberSetError.value = null
         _mqttDataMessages.value = emptyList()
         _internalRtspUrl.value = ""
     }
