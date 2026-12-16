@@ -286,6 +286,7 @@ fun DashboardScreen(
                 presetKey = "chamber_presets",
                 currentTemp = printerStatus.chamberTargetTemper.toInt(),
                 maxTemp = maxChamberTemp,
+                minTemp = 40,
                 onDismiss = { showChamberDialog = false },
                 onConfirm = { temp ->
                     val heatingModeTemp = series.chamberHeatingModeTemp
@@ -2096,6 +2097,8 @@ private fun TemperatureDialog(
     presetKey: String,
     currentTemp: Int,
     maxTemp: Int,
+    // Lowest target above 0 the printer accepts; the steppers jump between 0 and this.
+    minTemp: Int = 0,
     onDismiss: () -> Unit,
     onConfirm: (Int) -> Unit,
 ) {
@@ -2106,7 +2109,7 @@ private fun TemperatureDialog(
 
     fun loadPresets(): List<Int> {
         val csv = prefs.getString(presetKey, "") ?: ""
-        return csv.split(",").mapNotNull { it.trim().toIntOrNull() }
+        return csv.split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it == 0 || it >= minTemp }
     }
 
     val presets = remember { loadPresets().toMutableStateList() }
@@ -2125,7 +2128,7 @@ private fun TemperatureDialog(
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    RepeatingIconButton(onClick = { targetTemp = (targetTemp - 1).coerceAtLeast(0) }) {
+                    RepeatingIconButton(onClick = { targetTemp = if (targetTemp <= minTemp) 0 else targetTemp - 1 }) {
                         Text("−", style = MaterialTheme.typography.headlineMedium)
                     }
                     Text(
@@ -2133,7 +2136,7 @@ private fun TemperatureDialog(
                         style = MaterialTheme.typography.headlineMedium,
                         modifier = Modifier.padding(horizontal = horizontalPadding),
                     )
-                    RepeatingIconButton(onClick = { targetTemp = (targetTemp + 1).coerceAtMost(maxTemp) }) {
+                    RepeatingIconButton(onClick = { targetTemp = if (targetTemp < minTemp) minTemp else (targetTemp + 1).coerceAtMost(maxTemp) }) {
                         Text("+", style = MaterialTheme.typography.headlineMedium)
                     }
                 }
