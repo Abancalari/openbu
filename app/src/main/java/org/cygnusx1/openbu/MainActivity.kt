@@ -87,7 +87,6 @@ class MainActivity : ComponentActivity() {
 
     var isInPipMode by mutableStateOf(false)
         private set
-    private var hasActiveStream: Boolean = false
     private var pendingOpenStream by mutableStateOf(false)
     private var pendingOpenPip by mutableStateOf(false)
 
@@ -101,36 +100,17 @@ class MainActivity : ComponentActivity() {
 
     fun enterPip() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val params = PictureInPictureParams.Builder()
+            val builder = PictureInPictureParams.Builder()
                 .setAspectRatio(Rational(16, 9))
-                .build()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                builder.setAutoEnterEnabled(false)
+            }
+            val params = builder.build()
             try {
                 enterPictureInPictureMode(params)
             } catch (e: Exception) {
                 Log.w("MainActivity", "Failed to enter PiP mode", e)
             }
-        }
-    }
-
-    private fun updatePipParams(hasActiveStream: Boolean) {
-        this.hasActiveStream = hasActiveStream
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            try {
-                val params = PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
-                    .setAutoEnterEnabled(hasActiveStream)
-                    .build()
-                setPictureInPictureParams(params)
-            } catch (e: Exception) {
-                Log.w("MainActivity", "Failed to update PiP params", e)
-            }
-        }
-    }
-
-    override fun onUserLeaveHint() {
-        super.onUserLeaveHint()
-        if (hasActiveStream) {
-            enterPip()
         }
     }
 
@@ -507,7 +487,6 @@ class MainActivity : ComponentActivity() {
 
                 LaunchedEffect(frame, internalRtspPlayer, rtspPlayer, externalVlcContent, isConnected, pendingOpenStream, pendingOpenPip, internalRtspUrl) {
                     val hasStream = isConnected && (frame != null || internalRtspPlayer != null || rtspPlayer != null || externalVlcContent != null)
-                    updatePipParams(hasStream)
 
                     if (pendingOpenStream && isConnected) {
                         showSettings = false
