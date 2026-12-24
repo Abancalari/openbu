@@ -196,6 +196,10 @@ abstract class RenameApkTask : DirtyAwareTask() {
             val abiSuffix = abi?.let { "-$it" } ?: ""
             val dest = outFolder.get().file("${artifactName.get()}$dirty$abiSuffix.apk").asFile
             File(builtArtifact.outputFile).copyTo(dest, overwrite = true)
+            // Also copy the latest APK to the repo root (gitignored) for easy sideloading.
+            val rootApkName = if (abi != null) "openbu-ng-$abi.apk" else "openbu-ng.apk"
+            val rootDest = repoRoot.get().file(rootApkName).asFile
+            dest.copyTo(rootDest, overwrite = true)
             dest
         }
     }
